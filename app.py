@@ -7,6 +7,7 @@ from ai_processor import process_text, chat_with_ai
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
+logger = logging.getLogger(__name__)
 
 class Base(DeclarativeBase):
     pass
@@ -44,6 +45,7 @@ def process():
         if not text:
             return jsonify({'error': 'No text provided'}), 400
 
+        logger.debug(f"Processing text with action: {action}, complexity: {complexity}")
         result = process_text(text, action, complexity)
 
         # Save to database
@@ -58,7 +60,7 @@ def process():
 
         return jsonify({'result': result})
     except Exception as e:
-        logging.error(f"Error processing text: {str(e)}")
+        logger.error(f"Error in /process: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
 @app.route('/chat', methods=['POST'])
@@ -71,6 +73,7 @@ def chat():
         if not message:
             return jsonify({'error': 'No message provided'}), 400
 
+        logger.debug("Processing chat message")
         response = chat_with_ai(message, context)
 
         # Save to database
@@ -84,7 +87,7 @@ def chat():
 
         return jsonify({'response': response})
     except Exception as e:
-        logging.error(f"Error in chat: {str(e)}")
+        logger.error(f"Error in /chat: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
 @app.route('/history', methods=['GET'])
@@ -99,5 +102,5 @@ def get_history():
         }
         return jsonify(history)
     except Exception as e:
-        logging.error(f"Error fetching history: {str(e)}")
+        logger.error(f"Error fetching history: {str(e)}")
         return jsonify({'error': str(e)}), 500

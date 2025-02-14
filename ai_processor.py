@@ -26,11 +26,13 @@ def process_text(text, action, complexity):
             messages=[
                 {"role": "system", "content": "You are a skilled text editor and writer."},
                 {"role": "user", "content": f"{prompts[action]}{text}"}
-            ]
+            ],
+            temperature=0.7,
+            max_tokens=2000
         )
         return response.choices[0].message.content
     except Exception as e:
-        raise Exception(f"Error processing text with OpenAI: {str(e)}")
+        raise Exception(f"OpenAI API error: {str(e)}")
 
 def chat_with_ai(message, context):
     try:
@@ -39,8 +41,10 @@ def chat_with_ai(message, context):
             messages=[
                 {"role": "system", "content": "You are a helpful assistant discussing text content."},
                 {"role": "user", "content": f"Context: {context}\n\nQuestion: {message}"}
-            ]
+            ],
+            temperature=0.7,
+            max_tokens=1000
         )
         return response.choices[0].message.content
     except Exception as e:
-        raise Exception(f"Error chatting with OpenAI: {str(e)}")
+        raise Exception(f"OpenAI API error: {str(e)}")
