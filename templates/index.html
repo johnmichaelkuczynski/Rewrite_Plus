@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Text Processor</title>
+    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/custom.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container py-4">
+        <h1 class="text-center mb-4">AI Text Processor</h1>
+        
+        <!-- Error Message -->
+        <div id="errorMessage" class="alert alert-danger error-message" role="alert"></div>
+        
+        <!-- Loading Spinner -->
+        <div id="loadingSpinner" class="spinner-wrapper">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="row">
+            <!-- Input Section -->
+            <div class="col-md-6 mb-4">
+                <div class="form-group">
+                    <label for="inputText">Input Text:</label>
+                    <textarea id="inputText" class="form-control text-area" placeholder="Enter your text here..."></textarea>
+                </div>
+            </div>
+            
+            <!-- Output Section -->
+            <div class="col-md-6 mb-4">
+                <div class="form-group">
+                    <label for="outputText">Processed Text:</label>
+                    <textarea id="outputText" class="form-control text-area" readonly></textarea>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Controls -->
+        <div class="controls-section">
+            <div class="row align-items-center">
+                <div class="col-md-4">
+                    <select id="complexityLevel" class="form-select">
+                        <option value="simple">Simple (12-year-old)</option>
+                        <option value="normal" selected>Normal (High School)</option>
+                        <option value="advanced">Advanced (PhD)</option>
+                    </select>
+                </div>
+                <div class="col-md-8">
+                    <button id="rewriteBtn" class="btn btn-secondary">Rewrite</button>
+                    <button id="summarizeBtn" class="btn btn-secondary">Summarize</button>
+                    <button id="expandBtn" class="btn btn-secondary">Expand</button>
+                    <button id="downloadBtn" class="btn btn-info">Download</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Chat Section -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <h3>Chat with AI</h3>
+                <textarea id="chatOutput" class="form-control chat-area mb-3" readonly></textarea>
+                <div class="input-group">
+                    <input type="text" id="chatInput" class="form-control" placeholder="Ask a question about the text...">
+                    <button id="sendChatBtn" class="btn btn-primary">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

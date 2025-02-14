@@ -1,0 +1,47 @@
+/* Custom styles to complement Bootstrap */
+.text-area {
+    min-height: 200px;
+    font-size: 1rem;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.chat-area {
+    min-height: 150px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.spinner-wrapper {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1000;
+}
+
+.error-message {
+    display: none;
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+}
+
+.controls-section {
+    background-color: var(--bs-dark);
+    border-radius: 0.25rem;
+    padding: 1rem;
+    margin: 1rem 0;
+}
+
+/* Ensure proper spacing between elements */
+.mb-4 {
+    margin-bottom: 1.5rem !important;
+}
+
+/* Make buttons more visible in dark theme */
+.btn {
+    margin: 0.25rem;
+}
