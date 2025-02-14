@@ -1,6 +1,6 @@
 import os
 import logging
-from flask import Flask, render_template, request, jsonify, session
+from flask import Flask, render_template, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
 from ai_processor import process_text, chat_with_ai
@@ -44,12 +44,7 @@ def process():
         if not text:
             return jsonify({'error': 'No text provided'}), 400
 
-        try:
-            result = process_text(text, action, complexity)
-        except Exception as e:
-            if "rate limit" in str(e).lower():
-                return jsonify({'error': str(e)}), 429
-            raise
+        result = process_text(text, action, complexity)
 
         # Save to database
         entry = models.TextEntry(
@@ -76,12 +71,7 @@ def chat():
         if not message:
             return jsonify({'error': 'No message provided'}), 400
 
-        try:
-            response = chat_with_ai(message, context)
-        except Exception as e:
-            if "rate limit" in str(e).lower():
-                return jsonify({'error': str(e)}), 429
-            raise
+        response = chat_with_ai(message, context)
 
         # Save to database
         chat_entry = models.ChatMessage(
