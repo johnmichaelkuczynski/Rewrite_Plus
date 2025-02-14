@@ -4,9 +4,36 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatInput = document.getElementById('chatInput');
     const chatOutput = document.getElementById('chatOutput');
     const loadingSpinner = document.getElementById('loadingSpinner');
+    const cacheMessage = document.getElementById('cacheMessage');
+
+    function showMessage(element, message, duration = 5000) {
+        element.textContent = message;
+        element.style.display = 'block';
+        element.classList.add('show');
+        setTimeout(() => {
+            element.classList.remove('show');
+            setTimeout(() => {
+                element.style.display = 'none';
+            }, 300);
+        }, duration);
+    }
+
+    function showError(message) {
+        const errorDiv = document.getElementById('errorMessage');
+        showMessage(errorDiv, message);
+    }
+
+    function showCacheMessage() {
+        showMessage(cacheMessage, 'Using cached result to reduce API usage', 3000);
+    }
 
     async function processText(action) {
         try {
+            if (!inputText.value.trim()) {
+                showError('Please enter some text to process');
+                return;
+            }
+
             loadingSpinner.style.display = 'block';
             const complexity = document.getElementById('complexityLevel').value;
 
@@ -29,6 +56,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
+            if (data.cached) {
+                showCacheMessage();
+            }
+
             outputText.value = data.result;
         } catch (error) {
             showError('An error occurred. Please try again later.');
@@ -40,7 +71,10 @@ document.addEventListener('DOMContentLoaded', function() {
     async function sendChatMessage() {
         try {
             const message = chatInput.value;
-            if (!message.trim()) return;
+            if (!message.trim()) {
+                showError('Please enter a message');
+                return;
+            }
 
             loadingSpinner.style.display = 'block';
 
@@ -60,6 +94,10 @@ document.addEventListener('DOMContentLoaded', function() {
             if (data.error) {
                 showError(data.error);
                 return;
+            }
+
+            if (data.cached) {
+                showCacheMessage();
             }
 
             chatOutput.value += `\nYou: ${message}\nAI: ${data.response}\n`;
@@ -84,19 +122,6 @@ document.addEventListener('DOMContentLoaded', function() {
         a.download = 'processed_text.txt';
         a.click();
         window.URL.revokeObjectURL(url);
-    }
-
-    function showError(message) {
-        const errorDiv = document.getElementById('errorMessage');
-        errorDiv.textContent = message;
-        errorDiv.style.display = 'block';
-        errorDiv.classList.add('show');
-        setTimeout(() => {
-            errorDiv.classList.remove('show');
-            setTimeout(() => {
-                errorDiv.style.display = 'none';
-            }, 300);
-        }, 5000);
     }
 
     // Event Listeners

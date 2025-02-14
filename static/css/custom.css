@@ -19,6 +19,16 @@
     left: 50%;
     transform: translate(-50%, -50%);
     z-index: 1000;
+    text-align: center;
+    background: var(--bs-dark);
+    padding: 2rem;
+    border-radius: 0.5rem;
+    box-shadow: 0 0 1rem rgba(0,0,0,0.5);
+}
+
+.spinner-text {
+    color: var(--bs-primary);
+    font-size: 0.9rem;
 }
 
 .error-message {
@@ -36,6 +46,22 @@
 }
 
 .error-message.show {
+    opacity: 1;
+}
+
+.cache-message {
+    display: none;
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+    padding: 1rem;
+    border-radius: 0.25rem;
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out;
+}
+
+.cache-message.show {
     opacity: 1;
 }
 

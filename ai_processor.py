@@ -1,5 +1,7 @@
 import os
 import time
+import json
+from datetime import datetime, timedelta
 from openai import OpenAI, RateLimitError
 
 # the newest OpenAI model is "gpt-4o" which was released May 13, 2024.
@@ -8,17 +10,49 @@ MODEL = "gpt-4o"
 
 client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
+# Simple in-memory cache
+_cache = {}
+_last_request_time = None
+MIN_REQUEST_INTERVAL = 1  # Minimum seconds between requests
+
 def handle_openai_error(func):
     def wrapper(*args, **kwargs):
+        global _last_request_time
+
+        # Check cache first
+        cache_key = json.dumps({'func': func.__name__, 'args': args, 'kwargs': kwargs})
+        if cache_key in _cache:
+            cache_entry = _cache[cache_key]
+            if datetime.now() - cache_entry['timestamp'] < timedelta(hours=1):
+                return cache_entry['result']
+
         max_retries = 3
-        base_delay = 1
+        base_delay = 2  # Increased from 1
+
+        # Ensure minimum time between requests
+        if _last_request_time is not None:
+            time_since_last = (datetime.now() - _last_request_time).total_seconds()
+            if time_since_last < MIN_REQUEST_INTERVAL:
+                time.sleep(MIN_REQUEST_INTERVAL - time_since_last)
 
         for attempt in range(max_retries):
             try:
-                return func(*args, **kwargs)
+                _last_request_time = datetime.now()
+                result = func(*args, **kwargs)
+
+                # Cache successful result
+                _cache[cache_key] = {
+                    'result': result,
+                    'timestamp': datetime.now()
+                }
+                return result
+
             except RateLimitError:
                 if attempt == max_retries - 1:
-                    raise Exception("Rate limit exceeded. Please try again in a few minutes.")
+                    raise Exception(
+                        "OpenAI API rate limit reached. Please wait a few minutes before trying again. "
+                        "This helps ensure fair usage of the API for all users."
+                    )
                 delay = base_delay * (2 ** attempt)  # Exponential backoff
                 time.sleep(delay)
             except Exception as e:
