@@ -15,6 +15,31 @@ if not anthropic_key:
 
 client = Anthropic(api_key=anthropic_key)
 
+def split_text(text, max_chunk_size=8000):
+    """Split text into chunks while preserving paragraph structure"""
+    if len(text) <= max_chunk_size:
+        return [text]
+
+    paragraphs = text.split('\n\n')
+    chunks = []
+    current_chunk = []
+    current_size = 0
+
+    for paragraph in paragraphs:
+        paragraph_size = len(paragraph)
+        if current_size + paragraph_size > max_chunk_size and current_chunk:
+            chunks.append('\n\n'.join(current_chunk))
+            current_chunk = [paragraph]
+            current_size = paragraph_size
+        else:
+            current_chunk.append(paragraph)
+            current_size += paragraph_size
+
+    if current_chunk:
+        chunks.append('\n\n'.join(current_chunk))
+
+    return chunks
+
 def process_text(text, action, sophistication=None, length=None):
     # Default sophistication if not provided
     if not sophistication:
@@ -32,14 +57,42 @@ def process_text(text, action, sophistication=None, length=None):
     }
 
     try:
-        message = client.messages.create(
-            model=MODEL,
-            messages=[
-                {"role": "user", "content": f"{prompts[action]}{text}"}
-            ],
-            max_tokens=2000
-        )
-        return message.content[0].text
+        if action == 'summarize':
+            # For summarization, process the entire text at once with a higher token limit
+            message = client.messages.create(
+                model=MODEL,
+                messages=[
+                    {"role": "user", "content": f"{prompts[action]}{text}"}
+                ],
+                max_tokens=4000  # Increased for summaries
+            )
+            return message.content[0].text
+        else:
+            # For rewrite and expand, process in chunks if necessary
+            chunks = split_text(text)
+            if len(chunks) == 1:
+                message = client.messages.create(
+                    model=MODEL,
+                    messages=[
+                        {"role": "user", "content": f"{prompts[action]}{text}"}
+                    ],
+                    max_tokens=12000  # Increased substantially for single chunks
+                )
+                return message.content[0].text
+            else:
+                # Process each chunk and combine results
+                results = []
+                for i, chunk in enumerate(chunks):
+                    chunk_prompt = f"{prompts[action]}\nPart {i+1} of {len(chunks)}:\n\n{chunk}"
+                    message = client.messages.create(
+                        model=MODEL,
+                        messages=[
+                            {"role": "user", "content": chunk_prompt}
+                        ],
+                        max_tokens=12000  # Increased for each chunk
+                    )
+                    results.append(message.content[0].text)
+                return '\n\n'.join(results)
     except Exception as e:
         print(f"Error in process_text: {str(e)}")
         return f"Error processing text: {str(e)}"
@@ -51,7 +104,7 @@ def chat_with_ai(message, context):
             messages=[
                 {"role": "user", "content": f"Context: {context}\n\nQuestion: {message}"}
             ],
-            max_tokens=1000
+            max_tokens=4000  # Increased for chat responses
         )
         return response.content[0].text
     except Exception as e:
