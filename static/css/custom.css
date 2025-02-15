@@ -10,8 +10,8 @@
 }
 
 .chat-area {
-    min-height: 1200px; 
-    max-height: 2000px; 
+    min-height: 2400px; /* Doubled from 1200px */
+    max-height: 4000px; /* Doubled from 2000px */
     overflow-y: auto;
     font-size: 0.75rem;  
     line-height: 1.4;
