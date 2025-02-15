@@ -134,6 +134,21 @@
     padding-right: 150px; /* Make room for side controls */
 }
 
+/* Chat container */
+.chat-container {
+    height: calc(100vh - 400px); /* Use viewport height for dynamic sizing */
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 2rem;
+}
+
+.chat-container .chat-area {
+    flex-grow: 1;
+    width: 100%;
+    margin-bottom: 1rem;
+    height: calc(100vh - 450px); /* Adjust for input group height */
+    min-height: 500px;
+}
 
 /* Utility classes */
 .mb-4 {
