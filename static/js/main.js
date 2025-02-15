@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatOutput = document.getElementById('chatOutput');
     const loadingSpinner = document.getElementById('loadingSpinner');
     const cacheMessage = document.getElementById('cacheMessage');
+    const uploadForm = document.getElementById('uploadForm');
 
     function showMessage(element, message, duration = 5000) {
         element.textContent = message;
@@ -26,6 +27,42 @@ document.addEventListener('DOMContentLoaded', function() {
     function showCacheMessage() {
         showMessage(cacheMessage, 'Using cached result to reduce API usage', 3000);
     }
+
+    // File Upload Handler
+    uploadForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const fileInput = document.getElementById('fileInput');
+        const file = fileInput.files[0];
+
+        if (!file) {
+            showError('Please select a file to upload');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            loadingSpinner.style.display = 'block';
+            const response = await fetch('/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            if (data.error) {
+                showError(data.error);
+                return;
+            }
+
+            inputText.value = data.text;
+        } catch (error) {
+            showError('Error uploading file. Please try again.');
+        } finally {
+            loadingSpinner.style.display = 'none';
+            fileInput.value = ''; // Reset file input
+        }
+    });
 
     async function processText(action) {
         try {

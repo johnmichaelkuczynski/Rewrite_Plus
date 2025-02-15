@@ -3,11 +3,20 @@ import logging
 from flask import Flask, render_template, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
+from werkzeug.utils import secure_filename
+import PyPDF2
+from docx import Document
 from ai_processor import process_text, chat_with_ai
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
+
+UPLOAD_FOLDER = 'uploads'
+ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx'}
+
+# Create uploads directory if it doesn't exist
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 class Base(DeclarativeBase):
     pass
@@ -15,6 +24,8 @@ class Base(DeclarativeBase):
 db = SQLAlchemy(model_class=Base)
 app = Flask(__name__)
 app.secret_key = os.environ.get("SESSION_SECRET")
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 
 # Configure the database
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL")
@@ -30,9 +41,59 @@ with app.app_context():
     import models
     db.create_all()
 
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def extract_text_from_pdf(file_path):
+    text = []
+    with open(file_path, 'rb') as file:
+        pdf_reader = PyPDF2.PdfReader(file)
+        for page in pdf_reader.pages:
+            text.append(page.extract_text())
+    return '\n'.join(text)
+
+def extract_text_from_docx(file_path):
+    doc = Document(file_path)
+    return '\n'.join([paragraph.text for paragraph in doc.paragraphs])
+
 @app.route('/')
 def index():
     return render_template('index.html')
+
+@app.route('/upload', methods=['POST'])
+def upload_file():
+    try:
+        if 'file' not in request.files:
+            return jsonify({'error': 'No file provided'}), 400
+
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'error': 'No file selected'}), 400
+
+        if not allowed_file(file.filename):
+            return jsonify({'error': 'File type not supported'}), 400
+
+        filename = secure_filename(file.filename)
+        file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        file.save(file_path)
+
+        try:
+            if filename.endswith('.pdf'):
+                text = extract_text_from_pdf(file_path)
+            else:  # doc or docx
+                text = extract_text_from_docx(file_path)
+
+            # Clean up the uploaded file
+            os.remove(file_path)
+
+            return jsonify({'text': text})
+        except Exception as e:
+            logger.error(f"Error processing file: {str(e)}")
+            return jsonify({'error': 'Error processing file'}), 500
+
+    except Exception as e:
+        logger.error(f"Error in file upload: {str(e)}")
+        return jsonify({'error': 'Error uploading file'}), 500
 
 @app.route('/process', methods=['POST'])
 def process():

@@ -27,13 +27,29 @@
             <div class="spinner-text mt-2">Processing your request...</div>
         </div>
 
+        <!-- File Upload Section -->
+        <div class="mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Upload Document</h5>
+                    <form id="uploadForm" class="mb-3">
+                        <div class="input-group">
+                            <input type="file" class="form-control" id="fileInput" accept=".pdf,.doc,.docx">
+                            <button class="btn btn-primary" type="submit" id="uploadBtn">Upload</button>
+                        </div>
+                        <small class="text-muted">Supported formats: PDF, Word documents (.doc, .docx)</small>
+                    </form>
+                </div>
+            </div>
+        </div>
+
         <!-- Main Content -->
         <div class="row">
             <!-- Input Section -->
             <div class="col-md-6 mb-4">
                 <div class="form-group">
                     <label for="inputText">Input Text:</label>
-                    <textarea id="inputText" class="form-control text-area" placeholder="Enter your text here..."></textarea>
+                    <textarea id="inputText" class="form-control text-area" placeholder="Enter your text here or upload a document above..."></textarea>
                 </div>
             </div>
 
