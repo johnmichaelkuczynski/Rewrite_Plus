@@ -1,15 +1,20 @@
 /* Custom styles to complement Bootstrap */
 .text-area {
-    min-height: 200px;
-    font-size: 1rem;
-    line-height: 1.5;
+    min-height: 400px; /* Increased from 200px */
+    height: 60vh; /* Added to make it responsive to viewport height */
+    font-size: 1.1rem; /* Slightly increased font size */
+    line-height: 1.6; /* Increased line height for better readability */
     resize: vertical;
+    padding: 1rem; /* Added more padding */
 }
 
 .chat-area {
-    min-height: 150px;
-    max-height: 300px;
+    min-height: 300px; /* Increased from 150px */
+    max-height: 400px;
     overflow-y: auto;
+    font-size: 1.1rem;
+    line-height: 1.6;
+    padding: 1rem;
 }
 
 .spinner-wrapper {
@@ -68,8 +73,8 @@
 .controls-section {
     background-color: var(--bs-dark);
     border-radius: 0.25rem;
-    padding: 1rem;
-    margin: 1rem 0;
+    padding: 1.5rem; /* Increased padding */
+    margin: 1.5rem 0;
 }
 
 /* Ensure proper spacing between elements */
@@ -80,4 +85,11 @@
 /* Make buttons more visible in dark theme */
 .btn {
     margin: 0.25rem;
+    padding: 0.5rem 1rem; /* Added more padding to buttons */
+}
+
+/* Add more spacing to the container */
+.container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
 }
