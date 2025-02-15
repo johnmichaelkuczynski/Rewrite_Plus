@@ -1,20 +1,20 @@
 /* Custom styles to complement Bootstrap */
 .text-area {
-    min-height: 600px;  /* Increased by 1.5x from 400px */
-    height: 80vh;       /* Increased from 60vh to maximize viewport usage */
-    font-size: 0.9rem;
-    line-height: 1.5;
+    min-height: 600px;
+    height: 80vh;
+    font-size: 0.75rem;  /* Reduced from 0.9rem */
+    line-height: 1.4;
     resize: vertical;
-    padding: 1rem;
+    padding: 0.75rem;
 }
 
 .chat-area {
-    min-height: 1000px; /* Doubled from 500px */
-    max-height: 1600px; /* Doubled from 800px */
+    min-height: 1200px; /* Increased from 1000px */
+    max-height: 2000px; /* Increased from 1600px */
     overflow-y: auto;
-    font-size: 0.9rem;
-    line-height: 1.5;
-    padding: 1rem;
+    font-size: 0.75rem;  /* Reduced from 0.9rem */
+    line-height: 1.4;
+    padding: 0.75rem;
 }
 
 .spinner-wrapper {
@@ -36,7 +36,7 @@
     font-size: 0.9rem;
 }
 
-.error-message {
+.error-message, .cache-message {
     display: none;
     position: fixed;
     top: 20px;
@@ -44,66 +44,57 @@
     z-index: 1000;
     padding: 1rem;
     border-radius: 0.25rem;
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out;
+}
+
+.error-message.show, .cache-message.show {
+    opacity: 1;
+}
+
+.error-message {
     background-color: var(--bs-danger);
     color: white;
-    opacity: 0;
-    transition: opacity 0.3s ease-in-out;
 }
 
-.error-message.show {
-    opacity: 1;
-}
-
-.cache-message {
-    display: none;
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    z-index: 1000;
-    padding: 1rem;
-    border-radius: 0.25rem;
-    opacity: 0;
-    transition: opacity 0.3s ease-in-out;
-}
-
-.cache-message.show {
-    opacity: 1;
-}
-
+/* Controls Section */
 .controls-section {
+    position: fixed;
+    right: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
     background-color: var(--bs-dark);
     border-radius: 0.25rem;
-    padding: 1.5rem;
-    margin: 1.5rem 0;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    z-index: 100;
+    box-shadow: 0 0 1rem rgba(0,0,0,0.2);
 }
 
-/* Ensure proper spacing between elements */
-.mb-4 {
-    margin-bottom: 1.5rem !important;
+.controls-section .btn {
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem;
+    font-size: 0.85rem;
 }
 
-/* Make buttons more visible in dark theme */
-.btn {
-    margin: 0.25rem;
-    padding: 0.5rem 1rem;
-}
-
-/* Add more spacing to the container */
-.container {
-    padding-top: 2rem;
-    padding-bottom: 2rem;
+.controls-section select {
+    width: 100%;
+    margin-bottom: 1rem;
 }
 
 /* Drag and Drop styles */
 .drop-zone {
     border: 2px dashed var(--bs-primary);
     border-radius: 0.5rem;
-    padding: 2rem;
+    padding: 1rem;
     text-align: center;
     transition: all 0.3s ease;
     cursor: pointer;
     background-color: var(--bs-dark);
-    min-height: 200px;
+    min-height: 100px;  /* Reduced from 200px */
     display: flex;
     align-items: center;
     justify-content: center;
@@ -116,14 +107,37 @@
 
 .drop-zone-text {
     color: var(--bs-secondary);
+    font-size: 0.85rem;  /* Reduced text size */
 }
 
 .drop-zone-text i {
-    font-size: 2rem;
-    margin-bottom: 1rem;
+    font-size: 1.5rem;  /* Reduced from 2rem */
+    margin-bottom: 0.5rem;
     color: var(--bs-primary);
+}
+
+.drop-zone-text p {
+    margin: 0;
 }
 
 .upload-form {
     display: none;
+}
+
+/* Container adjustments */
+.container {
+    max-width: 95%;  /* Increased from default to use more screen space */
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+}
+
+/* Ensure proper spacing between elements */
+.mb-4 {
+    margin-bottom: 1.5rem !important;
+}
+
+/* Make buttons more visible in dark theme */
+.btn {
+    margin: 0.25rem;
+    padding: 0.5rem 1rem;
 }

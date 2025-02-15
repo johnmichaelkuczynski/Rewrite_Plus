@@ -28,11 +28,10 @@
         </div>
 
         <!-- File Upload Section -->
-        <div class="mb-4">
+        <div class="mb-3">
             <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title">Upload Document</h5>
-                    <div id="dropZone" class="drop-zone mb-3">
+                <div class="card-body py-2">
+                    <div id="dropZone" class="drop-zone">
                         <div class="drop-zone-text">
                             <i class="bi bi-cloud-upload"></i>
                             <p>Drag and drop files here or click to upload</p>
@@ -65,23 +64,17 @@
             </div>
         </div>
 
-        <!-- Controls -->
+        <!-- Controls (Now positioned on the side) -->
         <div class="controls-section">
-            <div class="row align-items-center">
-                <div class="col-md-4">
-                    <select id="complexityLevel" class="form-select">
-                        <option value="simple">Simple (12-year-old)</option>
-                        <option value="normal" selected>Normal (High School)</option>
-                        <option value="advanced">Advanced (PhD)</option>
-                    </select>
-                </div>
-                <div class="col-md-8">
-                    <button id="rewriteBtn" class="btn btn-secondary">Rewrite</button>
-                    <button id="summarizeBtn" class="btn btn-secondary">Summarize</button>
-                    <button id="expandBtn" class="btn btn-secondary">Expand</button>
-                    <button id="downloadBtn" class="btn btn-info">Download</button>
-                </div>
-            </div>
+            <select id="complexityLevel" class="form-select">
+                <option value="simple">Simple (12-year-old)</option>
+                <option value="normal" selected>Normal (High School)</option>
+                <option value="advanced">Advanced (PhD)</option>
+            </select>
+            <button id="rewriteBtn" class="btn btn-secondary">Rewrite</button>
+            <button id="summarizeBtn" class="btn btn-secondary">Summarize</button>
+            <button id="expandBtn" class="btn btn-secondary">Expand</button>
+            <button id="downloadBtn" class="btn btn-info">Download</button>
         </div>
 
         <!-- Chat Section -->
