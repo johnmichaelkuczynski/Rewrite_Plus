@@ -18,10 +18,15 @@ document.addEventListener('DOMContentLoaded', function() {
         "junior in college", "college graduate", "master's student", "PhD"
     ];
 
-    // Add clear button functionality
+    // Add clear button functionality for both input and output
     document.getElementById('clearInputBtn').addEventListener('click', function() {
         inputText.value = '';
         inputText.focus();
+    });
+
+    document.getElementById('clearOutputBtn').addEventListener('click', function() {
+        outputText.value = '';
+        outputText.focus();
     });
 
     function showMessage(element, message, duration = 5000) {

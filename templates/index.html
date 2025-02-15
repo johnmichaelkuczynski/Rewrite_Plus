@@ -67,7 +67,12 @@
             <!-- Output Section -->
             <div class="col-md-6 mb-4">
                 <div class="form-group">
-                    <label for="outputText">Processed Text:</label>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label for="outputText">Processed Text:</label>
+                        <button id="clearOutputBtn" class="btn btn-outline-secondary btn-sm">
+                            Clear Text
+                        </button>
+                    </div>
                     <textarea id="outputText" class="form-control text-area" readonly></textarea>
                 </div>
             </div>
