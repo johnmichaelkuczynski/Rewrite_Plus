@@ -11,6 +11,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const sophisticationSlider = document.getElementById('sophisticationSlider');
     const outputLength = document.getElementById('outputLength');
 
+    // Add clear button functionality
+    document.getElementById('clearInputBtn').addEventListener('click', function() {
+        inputText.value = '';
+        inputText.focus();
+    });
+
     function showMessage(element, message, duration = 5000) {
         element.textContent = message;
         element.style.display = 'block';
