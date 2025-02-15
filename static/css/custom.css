@@ -136,7 +136,7 @@
 
 /* Chat container */
 .chat-container {
-    height: calc(100vh - 400px); /* Use viewport height for dynamic sizing */
+    height: calc(75vh - 300px); /* Reduced from (100vh - 400px) by ~25% */
     display: flex;
     flex-direction: column;
     margin-bottom: 2rem;
@@ -146,8 +146,8 @@
     flex-grow: 1;
     width: 100%;
     margin-bottom: 1rem;
-    height: calc(100vh - 450px); /* Adjust for input group height */
-    min-height: 500px;
+    height: calc(75vh - 350px); /* Reduced from (100vh - 450px) by ~25% */
+    min-height: 400px; /* Reduced from 500px */
 }
 
 /* Utility classes */
