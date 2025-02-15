@@ -93,3 +93,37 @@
     padding-top: 2rem;
     padding-bottom: 2rem;
 }
+
+/* Drag and Drop styles */
+.drop-zone {
+    border: 2px dashed var(--bs-primary);
+    border-radius: 0.5rem;
+    padding: 2rem;
+    text-align: center;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    background-color: var(--bs-dark);
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.drop-zone.dragover {
+    border-color: var(--bs-info);
+    background-color: rgba(var(--bs-info-rgb), 0.1);
+}
+
+.drop-zone-text {
+    color: var(--bs-secondary);
+}
+
+.drop-zone-text i {
+    font-size: 2rem;
+    margin-bottom: 1rem;
+    color: var(--bs-primary);
+}
+
+.upload-form {
+    display: none;
+}

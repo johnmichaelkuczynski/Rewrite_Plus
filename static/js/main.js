@@ -5,7 +5,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatOutput = document.getElementById('chatOutput');
     const loadingSpinner = document.getElementById('loadingSpinner');
     const cacheMessage = document.getElementById('cacheMessage');
-    const uploadForm = document.getElementById('uploadForm');
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
 
     function showMessage(element, message, duration = 5000) {
         element.textContent = message;
@@ -28,14 +29,41 @@ document.addEventListener('DOMContentLoaded', function() {
         showMessage(cacheMessage, 'Using cached result to reduce API usage', 3000);
     }
 
-    // File Upload Handler
-    uploadForm.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const fileInput = document.getElementById('fileInput');
-        const file = fileInput.files[0];
+    // Drag and Drop handlers
+    dropZone.addEventListener('click', () => fileInput.click());
 
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('dragover');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        const file = e.dataTransfer.files[0];
+        handleFileUpload(file);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        handleFileUpload(file);
+    });
+
+    async function handleFileUpload(file) {
         if (!file) {
             showError('Please select a file to upload');
+            return;
+        }
+
+        const allowedTypes = ['.pdf', '.doc', '.docx'];
+        const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+
+        if (!allowedTypes.includes(fileExtension)) {
+            showError('File type not supported. Please upload PDF or Word documents only.');
             return;
         }
 
@@ -62,7 +90,7 @@ document.addEventListener('DOMContentLoaded', function() {
             loadingSpinner.style.display = 'none';
             fileInput.value = ''; // Reset file input
         }
-    });
+    }
 
     async function processText(action) {
         try {

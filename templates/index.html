@@ -32,13 +32,16 @@
             <div class="card">
                 <div class="card-body">
                     <h5 class="card-title">Upload Document</h5>
-                    <form id="uploadForm" class="mb-3">
-                        <div class="input-group">
-                            <input type="file" class="form-control" id="fileInput" accept=".pdf,.doc,.docx">
-                            <button class="btn btn-primary" type="submit" id="uploadBtn">Upload</button>
+                    <div id="dropZone" class="drop-zone mb-3">
+                        <div class="drop-zone-text">
+                            <i class="bi bi-cloud-upload"></i>
+                            <p>Drag and drop files here or click to upload</p>
+                            <p class="text-muted small">Supported formats: PDF, Word documents (.doc, .docx)</p>
                         </div>
-                        <small class="text-muted">Supported formats: PDF, Word documents (.doc, .docx)</small>
-                    </form>
+                        <form id="uploadForm" class="upload-form">
+                            <input type="file" class="file-input" id="fileInput" accept=".pdf,.doc,.docx" hidden>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
