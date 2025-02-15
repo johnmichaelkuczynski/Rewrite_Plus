@@ -58,13 +58,13 @@ def process_text(text, action, sophistication=None, length=None):
 
     try:
         if action == 'summarize':
-            # For summarization, process the entire text at once with a higher token limit
+            # For summarization, process the entire text at once with a reasonable token limit
             message = client.messages.create(
                 model=MODEL,
                 messages=[
                     {"role": "user", "content": f"{prompts[action]}{text}"}
                 ],
-                max_tokens=4000  # Increased for summaries
+                max_tokens=4000  # Within the model's limit
             )
             return message.content[0].text
         else:
@@ -76,7 +76,7 @@ def process_text(text, action, sophistication=None, length=None):
                     messages=[
                         {"role": "user", "content": f"{prompts[action]}{text}"}
                     ],
-                    max_tokens=12000  # Increased substantially for single chunks
+                    max_tokens=7000  # Safely within model's 8192 limit
                 )
                 return message.content[0].text
             else:
@@ -89,7 +89,7 @@ def process_text(text, action, sophistication=None, length=None):
                         messages=[
                             {"role": "user", "content": chunk_prompt}
                         ],
-                        max_tokens=12000  # Increased for each chunk
+                        max_tokens=7000  # Safely within model's 8192 limit
                     )
                     results.append(message.content[0].text)
                 return '\n\n'.join(results)
@@ -104,7 +104,7 @@ def chat_with_ai(message, context):
             messages=[
                 {"role": "user", "content": f"Context: {context}\n\nQuestion: {message}"}
             ],
-            max_tokens=4000  # Increased for chat responses
+            max_tokens=4000  # Increased for chat responses but within limits
         )
         return response.content[0].text
     except Exception as e:
