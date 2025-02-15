@@ -89,6 +89,12 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
+        // Check file size (300MB = 300 * 1024 * 1024 bytes)
+        if (file.size > 300 * 1024 * 1024) {
+            showError('File is too large. Maximum file size is 300MB (approximately 300 pages).');
+            return;
+        }
+
         const formData = new FormData();
         formData.append('file', file);
 
@@ -99,6 +105,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 body: formData
             });
 
+            if (!response.ok) {
+                if (response.status === 413) {
+                    showError('File is too large. Maximum file size is 300MB (approximately 300 pages).');
+                    return;
+                }
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
             const data = await response.json();
             if (data.error) {
                 showError(data.error);
@@ -108,6 +122,7 @@ document.addEventListener('DOMContentLoaded', function() {
             inputText.value = data.text;
         } catch (error) {
             showError('Error uploading file. Please try again.');
+            console.error('Upload error:', error);
         } finally {
             loadingSpinner.style.display = 'none';
             fileInput.value = ''; // Reset file input
