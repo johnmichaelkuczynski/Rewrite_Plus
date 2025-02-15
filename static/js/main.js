@@ -11,6 +11,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const sophisticationSlider = document.getElementById('sophisticationSlider');
     const outputLength = document.getElementById('outputLength');
 
+    // Define sophistication levels globally
+    const sophisticationLevels = [
+        "12-year-old", "middle school", "freshman in high school",
+        "junior in high school", "senior in high school", "freshman in college",
+        "junior in college", "college graduate", "master's student", "PhD"
+    ];
+
     // Add clear button functionality
     document.getElementById('clearInputBtn').addEventListener('click', function() {
         inputText.value = '';
@@ -41,11 +48,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Sophistication level handling
     sophisticationSlider.addEventListener('input', function() {
         const value = this.value;
-        const sophisticationLevels = [
-            "12-year-old", "middle school", "freshman in high school",
-            "junior in high school", "senior in high school", "freshman in college",
-            "junior in college", "college graduate", "master's student", "PhD"
-        ];
         sophisticationInput.value = sophisticationLevels[value - 1];
     });
 
