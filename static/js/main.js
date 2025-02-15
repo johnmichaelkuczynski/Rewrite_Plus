@@ -7,6 +7,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const cacheMessage = document.getElementById('cacheMessage');
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
+    const sophisticationInput = document.getElementById('sophisticationInput');
+    const sophisticationSlider = document.getElementById('sophisticationSlider');
+    const outputLength = document.getElementById('outputLength');
 
     function showMessage(element, message, duration = 5000) {
         element.textContent = message;
@@ -28,6 +31,17 @@ document.addEventListener('DOMContentLoaded', function() {
     function showCacheMessage() {
         showMessage(cacheMessage, 'Using cached result to reduce API usage', 3000);
     }
+
+    // Sophistication level handling
+    sophisticationSlider.addEventListener('input', function() {
+        const value = this.value;
+        const sophisticationLevels = [
+            "12-year-old", "middle school", "freshman in high school",
+            "junior in high school", "senior in high school", "freshman in college",
+            "junior in college", "college graduate", "master's student", "PhD"
+        ];
+        sophisticationInput.value = sophisticationLevels[value - 1];
+    });
 
     // Drag and Drop handlers
     dropZone.addEventListener('click', () => fileInput.click());
@@ -100,7 +114,8 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             loadingSpinner.style.display = 'block';
-            const complexity = document.getElementById('complexityLevel').value;
+            const sophisticationLevel = sophisticationInput.value || sophisticationLevels[sophisticationSlider.value - 1];
+            const length = outputLength.value;
 
             const response = await fetch('/process', {
                 method: 'POST',
@@ -110,7 +125,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 body: JSON.stringify({
                     text: inputText.value,
                     action: action,
-                    complexity: complexity
+                    sophistication: sophisticationLevel,
+                    length: length
                 })
             });
 

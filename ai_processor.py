@@ -13,17 +13,20 @@ if not anthropic_key:
 
 client = Anthropic(api_key=anthropic_key)
 
-def process_text(text, action, complexity):
-    complexity_levels = {
-        'simple': 'a 12-year-old',
-        'normal': 'a high school graduate',
-        'advanced': 'a PhD student'
-    }
+def process_text(text, action, sophistication=None, length=None):
+    # Default sophistication if not provided
+    if not sophistication:
+        sophistication = "a high school graduate"
+
+    # Create the length instruction
+    length_instruction = ""
+    if length:
+        length_instruction = f" The output should be approximately {length} in length."
 
     prompts = {
-        'rewrite': f"Rewrite the following text for {complexity_levels[complexity]} while maintaining its meaning:\n\n",
-        'summarize': f"Summarize the following text for {complexity_levels[complexity]}:\n\n",
-        'expand': f"Expand and explain the following text in detail for {complexity_levels[complexity]}:\n\n"
+        'rewrite': f"Rewrite the following text for {sophistication}, while maintaining its meaning{length_instruction}:\n\n",
+        'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n",
+        'expand': f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n"
     }
 
     try:

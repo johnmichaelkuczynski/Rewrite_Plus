@@ -66,11 +66,27 @@
 
         <!-- Controls (Now positioned on the side) -->
         <div class="controls-section">
-            <select id="complexityLevel" class="form-select">
-                <option value="simple">Simple (12-year-old)</option>
-                <option value="normal" selected>Normal (High School)</option>
-                <option value="advanced">Advanced (PhD)</option>
-            </select>
+            <div class="sophistication-control mb-3">
+                <label for="sophisticationInput" class="form-label">Sophistication Level:</label>
+                <div class="sophistication-input-group">
+                    <input type="text" id="sophisticationInput" class="form-control" 
+                           placeholder="e.g., intelligent freshman">
+                    <div class="text-muted small mt-1">Or use preset levels:</div>
+                    <input type="range" class="form-range mt-2" id="sophisticationSlider" 
+                           min="1" max="10" value="5">
+                    <div class="d-flex justify-content-between small text-muted">
+                        <span>12-year-old</span>
+                        <span>PhD</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="length-control mb-3">
+                <label for="outputLength" class="form-label">Output Length:</label>
+                <input type="text" id="outputLength" class="form-control" 
+                       placeholder="e.g., 2 paragraphs, 5 pages">
+            </div>
+
             <button id="rewriteBtn" class="btn btn-secondary">Rewrite</button>
             <button id="summarizeBtn" class="btn btn-secondary">Summarize</button>
             <button id="expandBtn" class="btn btn-secondary">Expand</button>

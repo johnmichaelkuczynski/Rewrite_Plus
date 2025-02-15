@@ -101,20 +101,21 @@ def process():
         data = request.get_json()
         text = data.get('text', '')
         action = data.get('action', '')
-        complexity = data.get('complexity', 'normal')
+        sophistication = data.get('sophistication', 'normal')
+        length = data.get('length', '')
 
         if not text:
             return jsonify({'error': 'No text provided'}), 400
 
-        logger.debug(f"Processing text with action: {action}, complexity: {complexity}")
-        result = process_text(text, action, complexity)
+        logger.debug(f"Processing text with action: {action}, sophistication: {sophistication}, length: {length}")
+        result = process_text(text, action, sophistication, length)
 
         # Save to database
         entry = models.TextEntry(
             original_text=text,
             processed_text=result,
             action=action,
-            complexity=complexity
+            complexity=sophistication # Note:  complexity is used here to maintain consistency with the database schema.  Consider renaming in the database if needed.
         )
         db.session.add(entry)
         db.session.commit()
