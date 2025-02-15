@@ -1,7 +1,7 @@
 /* Custom styles to complement Bootstrap */
 .text-area {
-    min-height: 400px;
-    height: 60vh;
+    min-height: 600px;  /* Increased by 1.5x from 400px */
+    height: 80vh;       /* Increased from 60vh to maximize viewport usage */
     font-size: 0.9rem;
     line-height: 1.5;
     resize: vertical;
@@ -9,8 +9,8 @@
 }
 
 .chat-area {
-    min-height: 500px; /* Increased from 400px */
-    max-height: 800px; /* Increased from 600px */
+    min-height: 1000px; /* Doubled from 500px */
+    max-height: 1600px; /* Doubled from 800px */
     overflow-y: auto;
     font-size: 0.9rem;
     line-height: 1.5;
