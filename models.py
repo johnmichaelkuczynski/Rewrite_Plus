@@ -6,7 +6,7 @@ class TextEntry(db.Model):
     original_text = db.Column(db.Text, nullable=False)
     processed_text = db.Column(db.Text, nullable=False)
     action = db.Column(db.String(50), nullable=False)  # rewrite, summarize, expand
-    complexity = db.Column(db.String(20), nullable=False)  # simple, normal, advanced
+    complexity = db.Column(db.String(100), nullable=False)  # Increased from 20 to 100 characters
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     def to_dict(self):
