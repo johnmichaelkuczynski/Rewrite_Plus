@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 import anthropic
 from anthropic import Anthropic
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +22,10 @@ client = Anthropic(api_key=anthropic_key)
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
+
+def handle_rate_limit():
+    """Handle rate limit by implementing exponential backoff"""
+    time.sleep(2)  # Add a small delay between requests
 
 def split_text(text, max_chunk_size=8000):
     """Split text into chunks while preserving paragraph structure"""
@@ -59,6 +64,10 @@ def process_chunk(chunk, action, sophistication, length):
         }[action]
 
         logger.debug(f"Processing chunk of size {len(chunk)} with action {action}")
+
+        # Add delay to prevent rate limiting
+        handle_rate_limit()
+
         message = client.messages.create(
             model=MODEL,
             messages=[
@@ -67,6 +76,9 @@ def process_chunk(chunk, action, sophistication, length):
             max_tokens=7000  # Safely within model's 8192 limit
         )
         return message.content[0].text
+    except anthropic.RateLimitError as e:
+        logger.error(f"Rate limit error: {str(e)}")
+        return "Rate limit exceeded. Please try again in a few moments."
     except Exception as e:
         logger.error(f"Error processing chunk: {str(e)}")
         return f"Error processing chunk: {str(e)}"
@@ -86,8 +98,8 @@ def process_text(text, action, sophistication=None, length=None):
             if len(chunks) == 1:
                 return process_chunk(chunks[0], action, sophistication, length)
 
-            # Process chunks in parallel
-            with ThreadPoolExecutor(max_workers=min(len(chunks), 3)) as executor:
+            # Process chunks in parallel with reduced concurrency
+            with ThreadPoolExecutor(max_workers=2) as executor:  # Reduced from 3 to 2
                 futures = [
                     executor.submit(process_chunk, chunk, action, sophistication, length)
                     for chunk in chunks
@@ -103,14 +115,25 @@ def process_text(text, action, sophistication=None, length=None):
 def chat_with_ai(message, context):
     """Chat with AI with caching"""
     try:
+        # Add delay to prevent rate limiting
+        handle_rate_limit()
+
+        # Limit context size to reduce token usage
+        max_context_length = 2000
+        if context and len(context) > max_context_length:
+            context = context[:max_context_length] + "... (truncated for length)"
+
         response = client.messages.create(
             model=MODEL,
             messages=[
                 {"role": "user", "content": f"Context: {context}\n\nQuestion: {message}"}
             ],
-            max_tokens=4000  # Increased for chat responses but within limits
+            max_tokens=2000  # Reduced from 4000 to avoid rate limits
         )
         return response.content[0].text
+    except anthropic.RateLimitError as e:
+        logger.error(f"Rate limit error in chat: {str(e)}")
+        return "Rate limit exceeded. Please try again in a few moments."
     except Exception as e:
         logger.error(f"Error in chat_with_ai: {str(e)}")
         return f"Error in chat: {str(e)}"

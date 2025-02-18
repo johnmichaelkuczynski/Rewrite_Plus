@@ -201,7 +201,11 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await response.json();
 
             if (data.error) {
-                showError(data.error);
+                if (data.error.includes('rate limit') || data.error.includes('Rate limit')) {
+                    showError('The system is currently busy. Please wait a moment before trying again.');
+                } else {
+                    showError(data.error);
+                }
                 return;
             }
 
@@ -211,6 +215,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
             chatOutput.value += `\nYou: ${message}\nAI: ${data.response}\n`;
             chatInput.value = '';
+
+            // Auto-scroll to the bottom of chat
+            chatOutput.scrollTop = chatOutput.scrollHeight;
         } catch (error) {
             showError('An error occurred while sending the message. Please try again later.');
         } finally {
