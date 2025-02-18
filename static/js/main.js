@@ -18,6 +18,35 @@ document.addEventListener('DOMContentLoaded', function() {
         "junior in college", "college graduate", "master's student", "PhD"
     ];
 
+    // Handle paste events to preserve formatting
+    inputText.addEventListener('paste', function(e) {
+        e.preventDefault();
+        const text = e.clipboardData.getData('text/plain');
+        // Normalize line endings and ensure proper spacing
+        const formattedText = text
+            .replace(/\r\n/g, '\n')  // Normalize line endings
+            .replace(/\n{3,}/g, '\n\n')  // Replace multiple line breaks with double line breaks
+            .replace(/([.!?])\s*(?=\S)/g, '$1\n'); // Add line break after sentences
+
+        // Insert at cursor position or replace selection
+        const start = this.selectionStart;
+        const end = this.selectionEnd;
+        this.value = this.value.substring(0, start) + formattedText + this.value.substring(end);
+        // Move cursor to end of pasted text
+        this.selectionStart = this.selectionEnd = start + formattedText.length;
+    });
+
+    // Preserve tab key functionality for indentation
+    inputText.addEventListener('keydown', function(e) {
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            const start = this.selectionStart;
+            const end = this.selectionEnd;
+            this.value = this.value.substring(0, start) + '    ' + this.value.substring(end);
+            this.selectionStart = this.selectionEnd = start + 4;
+        }
+    });
+
     // Add clear button functionality for both input and output
     document.getElementById('clearInputBtn').addEventListener('click', function() {
         inputText.value = '';
