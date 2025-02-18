@@ -38,11 +38,11 @@
                         <div class="drop-zone-text">
                             <i class="bi bi-cloud-upload"></i>
                             <p>Drag and drop files here or click to upload</p>
-                            <p class="text-muted small">Supported formats: PDF, Word documents (.doc, .docx)</p>
-                            <p class="text-muted small">Maximum file size: 300MB (approximately 300 pages)</p>
+                            <p class="text-muted small">Supported formats: PDF, Word documents (.doc, .docx), Images (.jpg, .jpeg, .png)</p>
+                            <p class="text-muted small">Maximum file size: 300MB</p>
                         </div>
                         <form id="uploadForm" class="upload-form">
-                            <input type="file" class="file-input" id="fileInput" accept=".pdf,.doc,.docx" hidden>
+                            <input type="file" class="file-input" id="fileInput" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" hidden>
                         </form>
                     </div>
                 </div>
@@ -111,7 +111,7 @@
                 <input type="text" id="outputLength" class="form-control" 
                        placeholder="e.g., 2 paragraphs, 5 pages">
             </div>
-
+            <button id="extractTextBtn" class="btn btn-info" type="button">Extract Text from Image</button>
             <button id="rewriteBtn" class="btn btn-secondary" type="button">Rewrite</button>
             <button id="summarizeBtn" class="btn btn-secondary" type="button">Summarize</button>
             <button id="expandBtn" class="btn btn-secondary" type="button">Expand</button>

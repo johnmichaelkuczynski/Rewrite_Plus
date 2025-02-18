@@ -114,23 +114,24 @@ document.addEventListener('DOMContentLoaded', function() {
         handleFileUpload(file);
     });
 
+    // Add file type validation
     async function handleFileUpload(file) {
         if (!file) {
             showError('Please select a file to upload');
             return;
         }
 
-        const allowedTypes = ['.pdf', '.doc', '.docx'];
+        const allowedTypes = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png'];
         const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
 
         if (!allowedTypes.includes(fileExtension)) {
-            showError('File type not supported. Please upload PDF or Word documents only.');
+            showError('File type not supported. Please upload PDF, Word documents, or images (JPG/PNG) only.');
             return;
         }
 
         // Check file size (300MB = 300 * 1024 * 1024 bytes)
         if (file.size > 300 * 1024 * 1024) {
-            showError('File is too large. Maximum file size is 300MB (approximately 300 pages).');
+            showError('File is too large. Maximum file size is 300MB.');
             return;
         }
 
@@ -146,7 +147,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (!response.ok) {
                 if (response.status === 413) {
-                    showError('File is too large. Maximum file size is 300MB (approximately 300 pages).');
+                    showError('File is too large. Maximum file size is 300MB.');
                     return;
                 }
                 throw new Error(`HTTP error! status: ${response.status}`);
@@ -274,12 +275,50 @@ document.addEventListener('DOMContentLoaded', function() {
         window.URL.revokeObjectURL(url);
     }
 
+    // Add extract text functionality
+    async function extractTextFromImage() {
+        try {
+            if (!inputText.value.trim()) {
+                showError('Please upload an image first');
+                return;
+            }
+
+            loadingSpinner.style.display = 'block';
+
+            const response = await fetch('/extract_text', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    image_data: inputText.value
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+                showError(data.error);
+                return;
+            }
+
+            outputText.value = data.text;
+        } catch (error) {
+            showError('Error extracting text from image. Please try again.');
+            console.error('Extract text error:', error);
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    }
+
+
     // Event Listeners
     document.getElementById('rewriteBtn').addEventListener('click', () => processText('rewrite'));
     document.getElementById('summarizeBtn').addEventListener('click', () => processText('summarize'));
     document.getElementById('expandBtn').addEventListener('click', () => processText('expand'));
     document.getElementById('downloadBtn').addEventListener('click', downloadText);
     document.getElementById('sendChatBtn').addEventListener('click', sendChatMessage);
+    document.getElementById('extractTextBtn').addEventListener('click', extractTextFromImage); // Added event listener
 
     chatInput.addEventListener('keypress', function(e) {
         if (e.key === 'Enter') {

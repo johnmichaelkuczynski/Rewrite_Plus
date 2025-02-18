@@ -7,13 +7,17 @@ from werkzeug.utils import secure_filename
 import PyPDF2
 from docx import Document
 from ai_processor import process_text, chat_with_ai
+from PIL import Image
+import pytesseract
+import io
+import base64
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
 UPLOAD_FOLDER = 'uploads'
-ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx'}
+ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'}  # Added image formats
 
 # Create uploads directory if it doesn't exist
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -25,7 +29,7 @@ db = SQLAlchemy(model_class=Base)
 app = Flask(__name__)
 app.secret_key = os.environ.get("SESSION_SECRET")
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-# Increase max content length to 300MB (allowing for ~300 page PDFs)
+# Increase max content length to 300MB
 app.config['MAX_CONTENT_LENGTH'] = 300 * 1024 * 1024  
 # Configure the database
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL")
@@ -56,6 +60,20 @@ def extract_text_from_docx(file_path):
     doc = Document(file_path)
     return '\n'.join([paragraph.text for paragraph in doc.paragraphs])
 
+def extract_text_from_image(image_path):
+    """Extract text from an image using OCR"""
+    try:
+        image = Image.open(image_path)
+        # Convert image to RGB if it's not
+        if image.mode != 'RGB':
+            image = image.convert('RGB')
+        # Extract text using pytesseract
+        text = pytesseract.image_to_string(image)
+        return text.strip()
+    except Exception as e:
+        logger.error(f"Error extracting text from image: {str(e)}")
+        raise
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -78,10 +96,14 @@ def upload_file():
         file.save(file_path)
 
         try:
-            if filename.endswith('.pdf'):
+            if filename.lower().endswith('.pdf'):
                 text = extract_text_from_pdf(file_path)
-            else:  # doc or docx
+            elif filename.lower().endswith(('.doc', '.docx')):
                 text = extract_text_from_docx(file_path)
+            elif filename.lower().endswith(('.jpg', '.jpeg', '.png')):
+                text = extract_text_from_image(file_path)
+            else:
+                return jsonify({'error': 'Unsupported file format'}), 400
 
             # Clean up the uploaded file
             os.remove(file_path)
@@ -94,6 +116,35 @@ def upload_file():
     except Exception as e:
         logger.error(f"Error in file upload: {str(e)}")
         return jsonify({'error': 'Error uploading file'}), 500
+
+@app.route('/extract_text', methods=['POST'])
+def extract_text():
+    try:
+        data = request.get_json()
+        image_data = data.get('image_data', '')
+
+        if not image_data:
+            return jsonify({'error': 'No image data provided'}), 400
+
+        # Save image data to a temporary file
+        temp_path = os.path.join(app.config['UPLOAD_FOLDER'], 'temp_image.png')
+        try:
+            image_bytes = base64.b64decode(image_data)
+            image = Image.open(io.BytesIO(image_bytes))
+            image.save(temp_path)
+            extracted_text = extract_text_from_image(temp_path)
+            return jsonify({'text': extracted_text})
+        except Exception as e:
+            logger.error(f"Error extracting text: {str(e)}")
+            return jsonify({'error': 'Error extracting text from image'}), 500
+        finally:
+            # Clean up temporary file
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+    except Exception as e:
+        logger.error(f"Error in text extraction: {str(e)}")
+        return jsonify({'error': str(e)}), 500
 
 @app.route('/process', methods=['POST'])
 def process():
@@ -115,7 +166,7 @@ def process():
             original_text=text,
             processed_text=result,
             action=action,
-            complexity=sophistication # Note:  complexity is used here to maintain consistency with the database schema.  Consider renaming in the database if needed.
+            complexity=sophistication
         )
         db.session.add(entry)
         db.session.commit()
