@@ -252,4 +252,60 @@ document.addEventListener('DOMContentLoaded', function() {
             sendChatMessage();
         }
     });
+
+    document.getElementById('quickRewriteBtn').addEventListener('click', async function() {
+        const educationLevel = document.getElementById('educationLevel').value;
+        const inputLength = inputText.value.split(/\s+/).length; // Count words in input
+
+        let sophisticationLevel;
+        switch(educationLevel) {
+            case '15year':
+                sophisticationLevel = '15-year-old high school student';
+                break;
+            case 'college':
+                sophisticationLevel = 'college graduate from a good university';
+                break;
+            case 'masters':
+                sophisticationLevel = "master's degree holder";
+                break;
+            case 'phd':
+                sophisticationLevel = 'PhD level expert';
+                break;
+        }
+
+        try {
+            loadingSpinner.style.display = 'block';
+
+            const response = await fetch('/process', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    text: inputText.value,
+                    action: 'rewrite',
+                    sophistication: sophisticationLevel,
+                    length: `approximately ${inputLength} words`,
+                    maintain_length: true
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+                if (data.error.includes('rate limit') || data.error.includes('Rate limit')) {
+                    showError('The system is currently busy. Please wait a moment before trying again.');
+                } else {
+                    showError(data.error);
+                }
+                return;
+            }
+
+            outputText.value = data.result;
+        } catch (error) {
+            showError('An error occurred while processing the text. Please try again later.');
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    });
 });

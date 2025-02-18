@@ -53,12 +53,17 @@ def split_text(text, max_chunk_size=8000):
     return chunks
 
 @lru_cache(maxsize=100)
-def process_chunk(chunk, action, sophistication, length):
+def process_chunk(chunk, action, sophistication, length, maintain_length=False):
     """Process a single chunk of text with caching"""
     try:
-        length_instruction = f" The output should be approximately {length} in length." if length else ""
+        # Calculate input length if maintain_length is True
+        if maintain_length:
+            word_count = len(chunk.split())
+            length = f"approximately {word_count} words"
+
+        length_instruction = f" The output should be {length}." if length else ""
         prompt = {
-            'rewrite': f"Rewrite the following text for {sophistication}, while maintaining its meaning{length_instruction}:\n\n",
+            'rewrite': f"Rewrite the following text for {sophistication}, while maintaining its meaning{length_instruction} Preserve the original length as closely as possible:\n\n",
             'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n",
             'expand': f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n"
         }[action]
@@ -83,7 +88,7 @@ def process_chunk(chunk, action, sophistication, length):
         logger.error(f"Error processing chunk: {str(e)}")
         return f"Error processing chunk: {str(e)}"
 
-def process_text(text, action, sophistication=None, length=None):
+def process_text(text, action, sophistication=None, length=None, maintain_length=False):
     """Process text with parallel execution and caching"""
     if not sophistication:
         sophistication = "a high school graduate"
@@ -91,17 +96,17 @@ def process_text(text, action, sophistication=None, length=None):
     try:
         if action == 'summarize':
             # For summarization, process the entire text at once
-            return process_chunk(text, action, sophistication, length)
+            return process_chunk(text, action, sophistication, length, maintain_length)
         else:
             # For rewrite and expand, process in parallel chunks if necessary
             chunks = split_text(text)
             if len(chunks) == 1:
-                return process_chunk(chunks[0], action, sophistication, length)
+                return process_chunk(chunks[0], action, sophistication, length, maintain_length)
 
             # Process chunks in parallel with reduced concurrency
             with ThreadPoolExecutor(max_workers=2) as executor:  # Reduced from 3 to 2
                 futures = [
-                    executor.submit(process_chunk, chunk, action, sophistication, length)
+                    executor.submit(process_chunk, chunk, action, sophistication, length, maintain_length)
                     for chunk in chunks
                 ]
                 results = [future.result() for future in futures]

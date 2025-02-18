@@ -80,8 +80,19 @@
 
         <!-- Controls -->
         <div class="controls-section">
+            <div class="level-control mb-3">
+                <label for="educationLevel" class="form-label">Target Education Level:</label>
+                <select class="form-select" id="educationLevel">
+                    <option value="15year">15-year-old (High School)</option>
+                    <option value="college">College Graduate</option>
+                    <option value="masters">Master's Student</option>
+                    <option value="phd">PhD Level</option>
+                </select>
+                <button id="quickRewriteBtn" class="btn btn-primary mt-2 w-100">Quick Rewrite</button>
+            </div>
+
             <div class="sophistication-control mb-3">
-                <label for="sophisticationInput" class="form-label">Sophistication Level:</label>
+                <label for="sophisticationInput" class="form-label">Custom Sophistication Level:</label>
                 <div class="sophistication-input-group">
                     <input type="text" id="sophisticationInput" class="form-control" 
                            placeholder="e.g., intelligent freshman">
