@@ -123,6 +123,12 @@
             <div class="col-12">
                 <h3>Chat with AI</h3>
                 <div class="chat-container">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label for="chatOutput">Chat History:</label>
+                        <button id="clearChatBtn" class="btn btn-outline-secondary btn-sm">
+                            Clear Chat
+                        </button>
+                    </div>
                     <textarea id="chatOutput" class="form-control chat-area mb-3" readonly></textarea>
                     <div class="input-group">
                         <input type="text" id="chatInput" class="form-control" placeholder="Ask a question about the text...">

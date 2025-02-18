@@ -58,6 +58,11 @@ document.addEventListener('DOMContentLoaded', function() {
         outputText.focus();
     });
 
+    document.getElementById('clearChatBtn').addEventListener('click', function() {
+        chatOutput.value = '';
+        chatOutput.focus();
+    });
+
     function showMessage(element, message, duration = 5000) {
         element.textContent = message;
         element.style.display = 'block';
