@@ -59,7 +59,7 @@ def split_text(text, max_chunk_size=4000):  # Reduced from 8000 to 4000
     return chunks
 
 @lru_cache(maxsize=100)
-def process_chunk(chunk, action, sophistication, length, maintain_length=False, retry_count=0):
+def process_chunk(chunk, action, sophistication, length, maintain_length=False, author_style='', retry_count=0):
     """Process a single chunk of text with caching"""
     try:
         # Calculate input length if maintain_length is True
@@ -68,8 +68,14 @@ def process_chunk(chunk, action, sophistication, length, maintain_length=False, 
             length = f"approximately {word_count} words"
 
         length_instruction = f" The output should be {length}." if length else ""
+
+        # Add author style handling
+        style_instruction = ""
+        if author_style:
+            style_instruction = f" Write this in the style of {author_style}, mimicking their writing style, tone, and typical expressions."
+
         prompt = {
-            'rewrite': f"Rewrite the following text for {sophistication}, while maintaining its meaning{length_instruction} Preserve the original length as closely as possible:\n\n",
+            'rewrite': f"Rewrite the following text{' for ' + sophistication if not author_style else ''}{style_instruction}{length_instruction} Preserve the original length as closely as possible:\n\n",
             'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n",
             'expand': f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n"
         }[action]
@@ -81,38 +87,38 @@ def process_chunk(chunk, action, sophistication, length, maintain_length=False, 
             messages=[
                 {"role": "user", "content": f"{prompt}{chunk}"}
             ],
-            max_tokens=4000  # Reduced from 7000 to 4000
+            max_tokens=4000
         )
         return message.content[0].text
     except anthropic.RateLimitError as e:
         logger.warning(f"Rate limit error: {str(e)}")
         retry_count = handle_rate_limit(retry_count)
-        return process_chunk(chunk, action, sophistication, length, maintain_length, retry_count)
+        return process_chunk(chunk, action, sophistication, length, maintain_length, author_style, retry_count)
     except Exception as e:
         logger.error(f"Error processing chunk: {str(e)}")
         if "max retries exceeded" in str(e).lower():
             return "Service is currently busy. Please try again in a few moments."
         return f"Error processing text: {str(e)}"
 
-def process_text(text, action, sophistication=None, length=None, maintain_length=False):
+def process_text(text, action, sophistication=None, length=None, maintain_length=False, author_style=''):
     """Process text with parallel execution and caching"""
-    if not sophistication:
+    if not sophistication and not author_style:
         sophistication = "a high school graduate"
 
     try:
         if action == 'summarize':
             # For summarization, process the entire text at once
-            return process_chunk(text, action, sophistication, length, maintain_length)
+            return process_chunk(text, action, sophistication, length, maintain_length, author_style)
         else:
             # For rewrite and expand, process in parallel chunks if necessary
             chunks = split_text(text)
             if len(chunks) == 1:
-                return process_chunk(chunks[0], action, sophistication, length, maintain_length)
+                return process_chunk(chunks[0], action, sophistication, length, maintain_length, author_style)
 
             # Process chunks in parallel with reduced concurrency
             with ThreadPoolExecutor(max_workers=2) as executor:
                 futures = [
-                    executor.submit(process_chunk, chunk, action, sophistication, length, maintain_length)
+                    executor.submit(process_chunk, chunk, action, sophistication, length, maintain_length, author_style)
                     for chunk in chunks
                 ]
                 results = [future.result() for future in futures]

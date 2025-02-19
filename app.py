@@ -154,19 +154,20 @@ def process():
         action = data.get('action', '')
         sophistication = data.get('sophistication', 'normal')
         length = data.get('length', '')
+        author_style = data.get('author_style', '')  # New parameter
 
         if not text:
             return jsonify({'error': 'No text provided'}), 400
 
-        logger.debug(f"Processing text with action: {action}, sophistication: {sophistication}, length: {length}")
-        result = process_text(text, action, sophistication, length)
+        logger.debug(f"Processing text with action: {action}, sophistication: {sophistication}, length: {length}, author_style: {author_style}")
+        result = process_text(text, action, sophistication, length, author_style=author_style)
 
         # Save to database
         entry = models.TextEntry(
             original_text=text,
             processed_text=result,
             action=action,
-            complexity=sophistication
+            complexity=sophistication if not author_style else f"Style of {author_style}"
         )
         db.session.add(entry)
         db.session.commit()

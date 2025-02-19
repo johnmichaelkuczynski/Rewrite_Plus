@@ -81,6 +81,16 @@
         <!-- Controls -->
         <div class="controls-section">
             <div class="level-control mb-3">
+                <label for="authorStyle" class="form-label">Author Style:</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="authorStyle" 
+                           placeholder="e.g., Shakespeare, Bertrand Russell, Ernest Hemingway">
+                    <button id="styleRewriteBtn" class="btn btn-primary">Rewrite in Style</button>
+                </div>
+                <div class="text-muted small mt-1">Press Enter or click button to rewrite in the author's style</div>
+            </div>
+
+            <div class="level-control mb-3">
                 <label for="educationLevel" class="form-label">Target Education Level:</label>
                 <select class="form-select" id="educationLevel">
                     <option value="15year">15-year-old (High School)</option>
@@ -90,7 +100,6 @@
                 </select>
                 <button id="quickRewriteBtn" class="btn btn-primary mt-2 w-100">Quick Rewrite</button>
             </div>
-
             <div class="sophistication-control mb-3">
                 <label for="sophisticationInput" class="form-label">Custom Sophistication Level:</label>
                 <div class="sophistication-input-group">

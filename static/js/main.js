@@ -169,7 +169,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    async function processText(action) {
+    async function processText(action, authorStyle = '') {
         try {
             if (!inputText.value.trim()) {
                 showError('Please enter some text to process');
@@ -189,7 +189,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     text: inputText.value,
                     action: action,
                     sophistication: sophisticationLevel,
-                    length: length
+                    length: length,
+                    author_style: authorStyle
                 })
             });
 
@@ -381,4 +382,25 @@ document.addEventListener('DOMContentLoaded', function() {
             loadingSpinner.style.display = 'none';
         }
     });
+
+    // Add author style rewrite functionality
+    const authorStyleInput = document.getElementById('authorStyle');
+    const styleRewriteBtn = document.getElementById('styleRewriteBtn');
+
+    function handleStyleRewrite() {
+        const authorStyle = authorStyleInput.value.trim();
+        if (!authorStyle) {
+            showError('Please enter an author name');
+            return;
+        }
+        processText('rewrite', authorStyle);
+    }
+
+    authorStyleInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            handleStyleRewrite();
+        }
+    });
+
+    styleRewriteBtn.addEventListener('click', handleStyleRewrite);
 });
