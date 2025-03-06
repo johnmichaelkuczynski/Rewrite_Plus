@@ -1,12 +1,12 @@
 import os
 import logging
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
 from werkzeug.utils import secure_filename
 import PyPDF2
 from docx import Document
-from ai_processor import process_text, chat_with_ai
+from ai_processor import process_text, chat_with_ai, split_text
 from PIL import Image
 import pytesseract
 import io
@@ -17,7 +17,8 @@ logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
 UPLOAD_FOLDER = 'uploads'
-ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'}  # Added image formats
+ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'}
+CHUNK_SIZE = 500  # Approximate words per chunk
 
 # Create uploads directory if it doesn't exist
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -29,16 +30,13 @@ db = SQLAlchemy(model_class=Base)
 app = Flask(__name__)
 app.secret_key = os.environ.get("SESSION_SECRET")
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-# Increase max content length to 300MB
-app.config['MAX_CONTENT_LENGTH'] = 300 * 1024 * 1024  
-# Configure the database
+app.config['MAX_CONTENT_LENGTH'] = 300 * 1024 * 1024
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL")
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_recycle": 300,
     "pool_pre_ping": True,
 }
 
-# Initialize database
 db.init_app(app)
 
 with app.app_context():
@@ -105,45 +103,125 @@ def upload_file():
             else:
                 return jsonify({'error': 'Unsupported file format'}), 400
 
-            # Clean up the uploaded file
-            os.remove(file_path)
+            # Create text entry and chunks
+            chunks = split_text(text, CHUNK_SIZE)
+            text_entry = models.TextEntry(
+                original_text=text,
+                processed_text="",  # Will be built from chunks
+                action="rewrite",
+                complexity="default",
+                total_chunks=len(chunks)
+            )
+            db.session.add(text_entry)
+            db.session.flush()  # Get the ID without committing
 
-            return jsonify({'text': text})
+            # Create chunks
+            for i, chunk in enumerate(chunks, 1):
+                doc_chunk = models.DocumentChunk(
+                    document_id=text_entry.id,
+                    chunk_number=i,
+                    original_chunk=chunk
+                )
+                db.session.add(doc_chunk)
+
+            db.session.commit()
+
+            # Store document ID in session
+            session['current_document_id'] = text_entry.id
+            session['current_chunk'] = 1
+
+            # Return first chunk
+            return jsonify({
+                'text': chunks[0],
+                'document_id': text_entry.id,
+                'total_chunks': len(chunks),
+                'current_chunk': 1
+            })
+
         except Exception as e:
             logger.error(f"Error processing file: {str(e)}")
             return jsonify({'error': 'Error processing file'}), 500
+        finally:
+            # Clean up the uploaded file
+            if os.path.exists(file_path):
+                os.remove(file_path)
 
     except Exception as e:
         logger.error(f"Error in file upload: {str(e)}")
         return jsonify({'error': 'Error uploading file'}), 500
 
-@app.route('/extract_text', methods=['POST'])
-def extract_text():
+@app.route('/get_chunk', methods=['POST'])
+def get_chunk():
     try:
         data = request.get_json()
-        image_data = data.get('image_data', '')
+        document_id = data.get('document_id') or session.get('current_document_id')
+        chunk_number = data.get('chunk_number') or session.get('current_chunk', 1)
 
-        if not image_data:
-            return jsonify({'error': 'No image data provided'}), 400
+        if not document_id:
+            return jsonify({'error': 'No document selected'}), 400
 
-        # Save image data to a temporary file
-        temp_path = os.path.join(app.config['UPLOAD_FOLDER'], 'temp_image.png')
-        try:
-            image_bytes = base64.b64decode(image_data)
-            image = Image.open(io.BytesIO(image_bytes))
-            image.save(temp_path)
-            extracted_text = extract_text_from_image(temp_path)
-            return jsonify({'text': extracted_text})
-        except Exception as e:
-            logger.error(f"Error extracting text: {str(e)}")
-            return jsonify({'error': 'Error extracting text from image'}), 500
-        finally:
-            # Clean up temporary file
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
+        chunk = models.DocumentChunk.query.filter_by(
+            document_id=document_id,
+            chunk_number=chunk_number
+        ).first()
+
+        if not chunk:
+            return jsonify({'error': 'Chunk not found'}), 404
+
+        # Update session
+        session['current_document_id'] = document_id
+        session['current_chunk'] = chunk_number
+
+        return jsonify({
+            'chunk': chunk.to_dict(),
+            'total_chunks': chunk.document.total_chunks
+        })
 
     except Exception as e:
-        logger.error(f"Error in text extraction: {str(e)}")
+        logger.error(f"Error getting chunk: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/process_chunk', methods=['POST'])
+def process_chunk():
+    try:
+        data = request.get_json()
+        document_id = data.get('document_id')
+        chunk_number = data.get('chunk_number')
+        action = data.get('action', 'rewrite')
+        sophistication = data.get('sophistication', 'normal')
+        length = data.get('length', '')
+
+        if not document_id or not chunk_number:
+            return jsonify({'error': 'Missing document_id or chunk_number'}), 400
+
+        chunk = models.DocumentChunk.query.filter_by(
+            document_id=document_id,
+            chunk_number=chunk_number
+        ).first()
+
+        if not chunk:
+            return jsonify({'error': 'Chunk not found'}), 404
+
+        # Process the chunk
+        processed_text = process_text(
+            chunk.original_chunk,
+            action,
+            sophistication,
+            length
+        )
+
+        # Update chunk
+        chunk.processed_chunk = processed_text
+        chunk.is_processed = True
+        db.session.commit()
+
+        return jsonify({
+            'chunk': chunk.to_dict(),
+            'total_chunks': chunk.document.total_chunks
+        })
+
+    except Exception as e:
+        logger.error(f"Error processing chunk: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
 @app.route('/process', methods=['POST'])
@@ -217,4 +295,33 @@ def get_history():
         return jsonify(history)
     except Exception as e:
         logger.error(f"Error fetching history: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/extract_text', methods=['POST'])
+def extract_text():
+    try:
+        data = request.get_json()
+        image_data = data.get('image_data', '')
+
+        if not image_data:
+            return jsonify({'error': 'No image data provided'}), 400
+
+        # Save image data to a temporary file
+        temp_path = os.path.join(app.config['UPLOAD_FOLDER'], 'temp_image.png')
+        try:
+            image_bytes = base64.b64decode(image_data)
+            image = Image.open(io.BytesIO(image_bytes))
+            image.save(temp_path)
+            extracted_text = extract_text_from_image(temp_path)
+            return jsonify({'text': extracted_text})
+        except Exception as e:
+            logger.error(f"Error extracting text: {str(e)}")
+            return jsonify({'error': 'Error extracting text from image'}), 500
+        finally:
+            # Clean up temporary file
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+    except Exception as e:
+        logger.error(f"Error in text extraction: {str(e)}")
         return jsonify({'error': str(e)}), 500

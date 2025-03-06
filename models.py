@@ -8,6 +8,10 @@ class TextEntry(db.Model):
     action = db.Column(db.String(50), nullable=False)  # rewrite, summarize, expand
     complexity = db.Column(db.String(100), nullable=False)  # Increased from 20 to 100 characters
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    # Add total chunks field to track pagination
+    total_chunks = db.Column(db.Integer, default=1)
+    # Add chunks relationship
+    chunks = db.relationship('DocumentChunk', backref='document', lazy=True)
 
     def to_dict(self):
         return {
@@ -16,6 +20,28 @@ class TextEntry(db.Model):
             'processed_text': self.processed_text,
             'action': self.action,
             'complexity': self.complexity,
+            'created_at': self.created_at.isoformat(),
+            'total_chunks': self.total_chunks,
+            'current_chunk': min(len(self.chunks), self.total_chunks)
+        }
+
+class DocumentChunk(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    document_id = db.Column(db.Integer, db.ForeignKey('text_entry.id'), nullable=False)
+    chunk_number = db.Column(db.Integer, nullable=False)  # Position in document
+    original_chunk = db.Column(db.Text, nullable=False)  # Original text chunk
+    processed_chunk = db.Column(db.Text)  # Processed version (nullable until processed)
+    is_processed = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'document_id': self.document_id,
+            'chunk_number': self.chunk_number,
+            'original_chunk': self.original_chunk,
+            'processed_chunk': self.processed_chunk,
+            'is_processed': self.is_processed,
             'created_at': self.created_at.isoformat()
         }
 

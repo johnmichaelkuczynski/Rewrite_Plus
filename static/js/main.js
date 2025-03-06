@@ -22,17 +22,14 @@ document.addEventListener('DOMContentLoaded', function() {
     inputText.addEventListener('paste', function(e) {
         e.preventDefault();
         const text = e.clipboardData.getData('text/plain');
-        // Normalize line endings and ensure proper spacing
         const formattedText = text
-            .replace(/\r\n/g, '\n')  // Normalize line endings
-            .replace(/\n{3,}/g, '\n\n')  // Replace multiple line breaks with double line breaks
-            .replace(/([.!?])\s*(?=\S)/g, '$1\n'); // Add line break after sentences
+            .replace(/\r\n/g, '\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .replace(/([.!?])\s*(?=\S)/g, '$1\n');
 
-        // Insert at cursor position or replace selection
         const start = this.selectionStart;
         const end = this.selectionEnd;
         this.value = this.value.substring(0, start) + formattedText + this.value.substring(end);
-        // Move cursor to end of pasted text
         this.selectionStart = this.selectionEnd = start + formattedText.length;
     });
 
@@ -129,7 +126,6 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // Check file size (300MB = 300 * 1024 * 1024 bytes)
         if (file.size > 300 * 1024 * 1024) {
             showError('File is too large. Maximum file size is 300MB.');
             return;
@@ -146,10 +142,6 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             if (!response.ok) {
-                if (response.status === 413) {
-                    showError('File is too large. Maximum file size is 300MB.');
-                    return;
-                }
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
 
@@ -159,16 +151,101 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
+            // Update chunk state
+            currentDocumentId = data.document_id;
+            currentChunkNumber = data.current_chunk;
+            totalChunks = data.total_chunks;
+
+            // Update UI
             inputText.value = data.text;
+            updateChunkNavigation();
+            enableChunkNavigation();
         } catch (error) {
             showError('Error uploading file. Please try again.');
             console.error('Upload error:', error);
         } finally {
             loadingSpinner.style.display = 'none';
-            fileInput.value = ''; // Reset file input
+            fileInput.value = '';
         }
     }
 
+    // Add chunk navigation elements
+    const chunkNavigation = document.createElement('div');
+    chunkNavigation.className = 'chunk-navigation d-flex justify-content-between align-items-center my-3';
+    chunkNavigation.innerHTML = `
+        <button id="prevChunkBtn" class="btn btn-secondary" disabled>Previous Page</button>
+        <span id="chunkProgress" class="mx-3">Page 1 of 1</span>
+        <button id="nextChunkBtn" class="btn btn-secondary" disabled>Next Page</button>
+    `;
+    document.querySelector('.controls-section').prepend(chunkNavigation);
+
+    // Add chunk state variables
+    let currentDocumentId = null;
+    let currentChunkNumber = 1;
+    let totalChunks = 1;
+
+    // Add chunk navigation functions
+    async function loadChunk(chunkNumber) {
+        try {
+            loadingSpinner.style.display = 'block';
+            const response = await fetch('/get_chunk', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    document_id: currentDocumentId,
+                    chunk_number: chunkNumber
+                })
+            });
+
+            const data = await response.json();
+            if (data.error) {
+                showError(data.error);
+                return false;
+            }
+
+            const chunk = data.chunk;
+            inputText.value = chunk.original_chunk;
+            outputText.value = chunk.processed_chunk || '';
+            currentChunkNumber = chunk.chunk_number;
+            totalChunks = data.total_chunks;
+            updateChunkNavigation();
+            return true;
+        } catch (error) {
+            showError('Error loading chunk. Please try again.');
+            console.error('Chunk loading error:', error);
+            return false;
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    }
+
+    function updateChunkNavigation() {
+        const prevBtn = document.getElementById('prevChunkBtn');
+        const nextBtn = document.getElementById('nextChunkBtn');
+        const progress = document.getElementById('chunkProgress');
+
+        prevBtn.disabled = currentChunkNumber <= 1;
+        nextBtn.disabled = currentChunkNumber >= totalChunks;
+        progress.textContent = `Page ${currentChunkNumber} of ${totalChunks}`;
+    }
+
+    function enableChunkNavigation() {
+        document.getElementById('prevChunkBtn').addEventListener('click', async () => {
+            if (currentChunkNumber > 1) {
+                await loadChunk(currentChunkNumber - 1);
+            }
+        });
+
+        document.getElementById('nextChunkBtn').addEventListener('click', async () => {
+            if (currentChunkNumber < totalChunks) {
+                await loadChunk(currentChunkNumber + 1);
+            }
+        });
+    }
+
+    // Update process text function to handle chunks
     async function processText(action, authorStyle = '') {
         try {
             if (!inputText.value.trim()) {
@@ -180,13 +257,14 @@ document.addEventListener('DOMContentLoaded', function() {
             const sophisticationLevel = sophisticationInput.value || sophisticationLevels[sophisticationSlider.value - 1];
             const length = outputLength.value;
 
-            const response = await fetch('/process', {
+            const response = await fetch('/process_chunk', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    text: inputText.value,
+                    document_id: currentDocumentId,
+                    chunk_number: currentChunkNumber,
                     action: action,
                     sophistication: sophisticationLevel,
                     length: length,
@@ -195,7 +273,6 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             const data = await response.json();
-
             if (data.error) {
                 showError(data.error);
                 return;
@@ -205,9 +282,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 showCacheMessage();
             }
 
-            outputText.value = data.result;
+            outputText.value = data.chunk.processed_chunk;
         } catch (error) {
             showError('An error occurred. Please try again later.');
+            console.error('Processing error:', error);
         } finally {
             loadingSpinner.style.display = 'none';
         }
@@ -319,7 +397,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('expandBtn').addEventListener('click', () => processText('expand'));
     document.getElementById('downloadBtn').addEventListener('click', downloadText);
     document.getElementById('sendChatBtn').addEventListener('click', sendChatMessage);
-    document.getElementById('extractTextBtn').addEventListener('click', extractTextFromImage); // Added event listener
+    document.getElementById('extractTextBtn').addEventListener('click', extractTextFromImage);
 
     chatInput.addEventListener('keypress', function(e) {
         if (e.key === 'Enter') {
