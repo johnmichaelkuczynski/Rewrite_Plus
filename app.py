@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 UPLOAD_FOLDER = 'uploads'
 ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'}
-CHUNK_SIZE = 1000  # Reduced chunk size for better readability
+CHUNK_SIZE = 2000  # Average words per chunk, adjusted for readability
 
 # Create uploads directory if it doesn't exist
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -46,6 +46,28 @@ with app.app_context():
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
+def chunk_text(text):
+    """Split text into manageable chunks by paragraphs"""
+    paragraphs = text.split('\n\n')
+    chunks = []
+    current_chunk = []
+    current_size = 0
+
+    for paragraph in paragraphs:
+        words = len(paragraph.split())
+        if current_size + words > CHUNK_SIZE and current_chunk:
+            chunks.append('\n\n'.join(current_chunk))
+            current_chunk = [paragraph]
+            current_size = words
+        else:
+            current_chunk.append(paragraph)
+            current_size += words
+
+    if current_chunk:
+        chunks.append('\n\n'.join(current_chunk))
+
+    return chunks if chunks else [text]
+
 def extract_text_from_pdf(file_path):
     """Extract text from PDF with better error handling"""
     text = []
@@ -67,23 +89,21 @@ def extract_text_from_pdf(file_path):
         if not text:
             raise ValueError("No text could be extracted from the PDF")
 
-        return '\n'.join(text)
+        return '\n\n'.join(text)
     except Exception as e:
         logger.error(f"Error in PDF extraction: {str(e)}")
         raise ValueError(f"Could not extract text from PDF: {str(e)}")
 
 def extract_text_from_docx(file_path):
     doc = Document(file_path)
-    return '\n'.join([paragraph.text for paragraph in doc.paragraphs])
+    return '\n\n'.join([paragraph.text for paragraph in doc.paragraphs if paragraph.text.strip()])
 
 def extract_text_from_image(image_path):
     """Extract text from an image using OCR"""
     try:
         image = Image.open(image_path)
-        # Convert image to RGB if it's not
         if image.mode != 'RGB':
             image = image.convert('RGB')
-        # Extract text using pytesseract
         text = pytesseract.image_to_string(image)
         return text.strip()
     except Exception as e:
@@ -112,6 +132,7 @@ def upload_file():
         file.save(file_path)
 
         try:
+            # Extract text based on file type
             if filename.lower().endswith('.pdf'):
                 text = extract_text_from_pdf(file_path)
             elif filename.lower().endswith(('.doc', '.docx')):
@@ -121,10 +142,12 @@ def upload_file():
             else:
                 return jsonify({'error': 'Unsupported file format'}), 400
 
-            # Split text into chunks for pagination
-            chunks = split_text(text, CHUNK_SIZE)
+            # Split text into chunks using the new chunking function
+            chunks = chunk_text(text)
             if not chunks:
                 return jsonify({'error': 'No text could be extracted'}), 400
+
+            logger.debug(f"Created {len(chunks)} chunks from the text")
 
             # Create text entry and chunks
             text_entry = models.TextEntry(
@@ -135,7 +158,7 @@ def upload_file():
                 total_chunks=len(chunks)
             )
             db.session.add(text_entry)
-            db.session.flush()  # Get the ID without committing
+            db.session.flush()
 
             # Create chunks
             for i, chunk in enumerate(chunks, 1):
@@ -143,7 +166,7 @@ def upload_file():
                     document_id=text_entry.id,
                     chunk_number=i,
                     original_chunk=chunk,
-                    processed_chunk=""  # Initialize empty processed text
+                    processed_chunk=""
                 )
                 db.session.add(doc_chunk)
 
@@ -152,6 +175,8 @@ def upload_file():
             # Store document ID in session
             session['current_document_id'] = text_entry.id
             session['current_chunk'] = 1
+
+            logger.debug(f"First chunk size: {len(chunks[0])} characters")
 
             # Return first chunk
             return jsonify({
@@ -165,7 +190,6 @@ def upload_file():
             logger.error(f"Error processing file: {str(e)}")
             return jsonify({'error': f'Error processing file: {str(e)}'}), 500
         finally:
-            # Clean up the uploaded file
             if os.path.exists(file_path):
                 os.remove(file_path)
 

@@ -113,28 +113,28 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Add file type validation
     async function handleFileUpload(file) {
-        if (!file) {
-            showError('Please select a file to upload');
-            return;
-        }
-
-        const allowedTypes = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png'];
-        const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
-
-        if (!allowedTypes.includes(fileExtension)) {
-            showError('File type not supported. Please upload PDF, Word documents, or images (JPG/PNG) only.');
-            return;
-        }
-
-        if (file.size > 300 * 1024 * 1024) {
-            showError('File is too large. Maximum file size is 300MB.');
-            return;
-        }
-
-        const formData = new FormData();
-        formData.append('file', file);
-
         try {
+            if (!file) {
+                showError('Please select a file to upload');
+                return;
+            }
+
+            const allowedTypes = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png'];
+            const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+
+            if (!allowedTypes.includes(fileExtension)) {
+                showError('File type not supported. Please upload PDF, Word documents, or images (JPG/PNG) only.');
+                return;
+            }
+
+            if (file.size > 300 * 1024 * 1024) {
+                showError('File is too large. Maximum file size is 300MB.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
             loadingSpinner.style.display = 'block';
             const response = await fetch('/upload', {
                 method: 'POST',
@@ -156,10 +156,20 @@ document.addEventListener('DOMContentLoaded', function() {
             currentChunkNumber = data.current_chunk;
             totalChunks = data.total_chunks;
 
-            // Update UI
+            // Clear both input and output areas before showing new content
+            inputText.value = '';
+            outputText.value = '';
+
+            // Set only the current chunk in the input area
             inputText.value = data.text;
+
+            // Update the chunk navigation display
             updateChunkNavigation();
-            enableChunkNavigation();
+
+            // Show success message with chunk information
+            showMessage(document.getElementById('cacheMessage'), 
+                       `Document loaded successfully. Split into ${totalChunks} pages.`, 5000);
+
         } catch (error) {
             showError('Error uploading file. Please try again.');
             console.error('Upload error:', error);
@@ -169,7 +179,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Add chunk navigation elements
+    // Update chunk navigation elements
     const chunkNavigation = document.createElement('div');
     chunkNavigation.className = 'chunk-navigation d-flex justify-content-between align-items-center my-3';
     chunkNavigation.innerHTML = `
@@ -177,6 +187,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <span id="chunkProgress" class="mx-3">Page 1 of 1</span>
         <button id="nextChunkBtn" class="btn btn-secondary" disabled>Next Page</button>
     `;
+    // Insert the navigation before the controls section
     document.querySelector('.controls-section').prepend(chunkNavigation);
 
     // Add chunk state variables
@@ -206,14 +217,23 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             const chunk = data.chunk;
+
+            // Clear both text areas before showing new content
+            inputText.value = '';
+            outputText.value = '';
+
+            // Update the text areas with the new chunk
             inputText.value = chunk.original_chunk;
-            outputText.value = chunk.processed_chunk || '';
+            if (chunk.processed_chunk) {
+                outputText.value = chunk.processed_chunk;
+            }
+
             currentChunkNumber = chunk.chunk_number;
             totalChunks = data.total_chunks;
             updateChunkNavigation();
             return true;
         } catch (error) {
-            showError('Error loading chunk. Please try again.');
+            showError('Error loading page. Please try again.');
             console.error('Chunk loading error:', error);
             return false;
         } finally {
@@ -231,19 +251,18 @@ document.addEventListener('DOMContentLoaded', function() {
         progress.textContent = `Page ${currentChunkNumber} of ${totalChunks}`;
     }
 
-    function enableChunkNavigation() {
-        document.getElementById('prevChunkBtn').addEventListener('click', async () => {
-            if (currentChunkNumber > 1) {
-                await loadChunk(currentChunkNumber - 1);
-            }
-        });
+    // Add event listeners for navigation buttons
+    document.getElementById('prevChunkBtn').addEventListener('click', async () => {
+        if (currentChunkNumber > 1) {
+            await loadChunk(currentChunkNumber - 1);
+        }
+    });
 
-        document.getElementById('nextChunkBtn').addEventListener('click', async () => {
-            if (currentChunkNumber < totalChunks) {
-                await loadChunk(currentChunkNumber + 1);
-            }
-        });
-    }
+    document.getElementById('nextChunkBtn').addEventListener('click', async () => {
+        if (currentChunkNumber < totalChunks) {
+            await loadChunk(currentChunkNumber + 1);
+        }
+    });
 
     // Update process text function to handle chunks
     async function processText(action, authorStyle = '') {
