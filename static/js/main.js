@@ -218,7 +218,17 @@ document.addEventListener('DOMContentLoaded', function() {
     pageInput.addEventListener('keypress', async (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            pageInput.blur(); // Trigger the change event
+            let pageNum = parseInt(pageInput.value);
+            if (isNaN(pageNum) || pageNum < 1) {
+                pageNum = 1;
+            } else if (pageNum > totalChunks) {
+                pageNum = totalChunks;
+            }
+            pageInput.value = pageNum;
+            if (pageNum !== currentChunkNumber) {
+                await loadChunk(pageNum);
+            }
+            pageInput.blur();
         }
     });
 
