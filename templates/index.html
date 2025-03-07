@@ -80,6 +80,13 @@
 
         <!-- Controls -->
         <div class="controls-section">
+            <button id="prevChunkBtn" class="btn btn-secondary" disabled>Previous Page</button>
+            <div class="d-flex align-items-center mx-3">
+                <span class="me-2">Page</span>
+                <input type="number" id="pageInput" class="form-control form-control-sm mx-2" style="width: 80px;" min="1" value="1">
+                <span class="ms-2">of <span id="totalPages">1</span></span>
+            </div>
+            <button id="nextChunkBtn" class="btn btn-secondary" disabled>Next Page</button>
             <div class="level-control mb-3">
                 <label for="authorStyle" class="form-label">Author Style:</label>
                 <div class="input-group">

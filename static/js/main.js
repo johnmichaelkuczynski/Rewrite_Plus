@@ -167,7 +167,7 @@ document.addEventListener('DOMContentLoaded', function() {
             updateChunkNavigation();
 
             // Show success message with chunk information
-            showMessage(document.getElementById('cacheMessage'), 
+            showMessage(document.getElementById('cacheMessage'),
                        `Document loaded successfully. Split into ${totalChunks} pages.`, 5000);
 
         } catch (error) {
@@ -184,7 +184,11 @@ document.addEventListener('DOMContentLoaded', function() {
     chunkNavigation.className = 'chunk-navigation d-flex justify-content-between align-items-center my-3';
     chunkNavigation.innerHTML = `
         <button id="prevChunkBtn" class="btn btn-secondary" disabled>Previous Page</button>
-        <span id="chunkProgress" class="mx-3">Page 1 of 1</span>
+        <div class="d-flex align-items-center mx-3">
+            <span class="me-2">Page</span>
+            <input type="number" id="pageInput" class="form-control form-control-sm mx-2" style="width: 80px;" min="1" value="1">
+            <span class="ms-2">of <span id="totalPages">1</span></span>
+        </div>
         <button id="nextChunkBtn" class="btn btn-secondary" disabled>Next Page</button>
     `;
     // Insert the navigation before the controls section
@@ -195,7 +199,30 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentChunkNumber = 1;
     let totalChunks = 1;
 
-    // Add chunk navigation functions
+    // Add page input handler
+    const pageInput = document.getElementById('pageInput');
+    pageInput.addEventListener('change', async () => {
+        let pageNum = parseInt(pageInput.value);
+        if (isNaN(pageNum) || pageNum < 1) {
+            pageNum = 1;
+        } else if (pageNum > totalChunks) {
+            pageNum = totalChunks;
+        }
+        pageInput.value = pageNum;
+        if (pageNum !== currentChunkNumber) {
+            await loadChunk(pageNum);
+        }
+    });
+
+    // Add keypress handler for Enter key
+    pageInput.addEventListener('keypress', async (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            pageInput.blur(); // Trigger the change event
+        }
+    });
+
+
     async function loadChunk(chunkNumber) {
         try {
             loadingSpinner.style.display = 'block';
@@ -244,11 +271,14 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateChunkNavigation() {
         const prevBtn = document.getElementById('prevChunkBtn');
         const nextBtn = document.getElementById('nextChunkBtn');
-        const progress = document.getElementById('chunkProgress');
+        const pageInput = document.getElementById('pageInput');
+        const totalPages = document.getElementById('totalPages');
 
         prevBtn.disabled = currentChunkNumber <= 1;
         nextBtn.disabled = currentChunkNumber >= totalChunks;
-        progress.textContent = `Page ${currentChunkNumber} of ${totalChunks}`;
+        pageInput.value = currentChunkNumber;
+        pageInput.max = totalChunks;
+        totalPages.textContent = totalChunks;
     }
 
     // Add event listeners for navigation buttons
