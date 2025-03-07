@@ -179,29 +179,34 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Update chunk navigation elements
-    const chunkNavigation = document.createElement('div');
-    chunkNavigation.className = 'chunk-navigation d-flex justify-content-between align-items-center my-3';
-    chunkNavigation.innerHTML = `
-        <button id="prevChunkBtn" class="btn btn-secondary" disabled>Previous Page</button>
-        <div class="d-flex align-items-center mx-3">
-            <span class="me-2">Page</span>
-            <input type="number" id="pageInput" class="form-control form-control-sm mx-2" style="width: 80px;" min="1" value="1">
-            <span class="ms-2">of <span id="totalPages">1</span></span>
+    // Create and insert navigation controls
+    const navigationHtml = `
+        <div class="d-flex justify-content-center align-items-center mb-4">
+            <button id="prevChunkBtn" class="btn btn-secondary" disabled>Previous Page</button>
+            <div class="d-flex align-items-center mx-3">
+                <span class="me-2">Page</span>
+                <input type="number" id="pageInput" class="form-control form-control-sm mx-2" style="width: 80px;" min="1" value="1">
+                <span class="ms-2">of <span id="totalPages">1</span></span>
+            </div>
+            <button id="nextChunkBtn" class="btn btn-secondary" disabled>Next Page</button>
         </div>
-        <button id="nextChunkBtn" class="btn btn-secondary" disabled>Next Page</button>
     `;
-    // Insert the navigation before the controls section
-    document.querySelector('.controls-section').prepend(chunkNavigation);
 
-    // Add chunk state variables
-    let currentDocumentId = null;
-    let currentChunkNumber = 1;
-    let totalChunks = 1;
+    // Insert navigation at the start of controls section
+    const controlsSection = document.querySelector('.controls-section');
+    controlsSection.insertAdjacentHTML('afterbegin', navigationHtml);
 
-    // Add page input handler
+    // Get navigation elements
     const pageInput = document.getElementById('pageInput');
-    pageInput.addEventListener('change', async () => {
+    const prevBtn = document.getElementById('prevChunkBtn');
+    const nextBtn = document.getElementById('nextChunkBtn');
+
+    // Add page input handlers
+    pageInput.addEventListener('change', handlePageChange);
+    pageInput.addEventListener('keypress', handlePageKeypress);
+
+    // Navigation event handlers
+    async function handlePageChange() {
         let pageNum = parseInt(pageInput.value);
         if (isNaN(pageNum) || pageNum < 1) {
             pageNum = 1;
@@ -212,26 +217,43 @@ document.addEventListener('DOMContentLoaded', function() {
         if (pageNum !== currentChunkNumber) {
             await loadChunk(pageNum);
         }
-    });
+    }
 
-    // Add keypress handler for Enter key
-    pageInput.addEventListener('keypress', async (e) => {
+    async function handlePageKeypress(e) {
         if (e.key === 'Enter') {
             e.preventDefault();
-            let pageNum = parseInt(pageInput.value);
-            if (isNaN(pageNum) || pageNum < 1) {
-                pageNum = 1;
-            } else if (pageNum > totalChunks) {
-                pageNum = totalChunks;
-            }
-            pageInput.value = pageNum;
-            if (pageNum !== currentChunkNumber) {
-                await loadChunk(pageNum);
-            }
+            await handlePageChange();
             pageInput.blur();
+        }
+    }
+
+    // Navigation button handlers
+    prevBtn.addEventListener('click', async () => {
+        if (currentChunkNumber > 1) {
+            await loadChunk(currentChunkNumber - 1);
         }
     });
 
+    nextBtn.addEventListener('click', async () => {
+        if (currentChunkNumber < totalChunks) {
+            await loadChunk(currentChunkNumber + 1);
+        }
+    });
+
+    // Update navigation UI
+    function updateChunkNavigation() {
+        prevBtn.disabled = currentChunkNumber <= 1;
+        nextBtn.disabled = currentChunkNumber >= totalChunks;
+        pageInput.value = currentChunkNumber;
+        pageInput.max = totalChunks;
+        document.getElementById('totalPages').textContent = totalChunks;
+    }
+
+
+    // Add chunk state variables
+    let currentDocumentId = null;
+    let currentChunkNumber = 1;
+    let totalChunks = 1;
 
     async function loadChunk(chunkNumber) {
         try {
@@ -278,31 +300,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    function updateChunkNavigation() {
-        const prevBtn = document.getElementById('prevChunkBtn');
-        const nextBtn = document.getElementById('nextChunkBtn');
-        const pageInput = document.getElementById('pageInput');
-        const totalPages = document.getElementById('totalPages');
-
-        prevBtn.disabled = currentChunkNumber <= 1;
-        nextBtn.disabled = currentChunkNumber >= totalChunks;
-        pageInput.value = currentChunkNumber;
-        pageInput.max = totalChunks;
-        totalPages.textContent = totalChunks;
-    }
-
-    // Add event listeners for navigation buttons
-    document.getElementById('prevChunkBtn').addEventListener('click', async () => {
-        if (currentChunkNumber > 1) {
-            await loadChunk(currentChunkNumber - 1);
-        }
-    });
-
-    document.getElementById('nextChunkBtn').addEventListener('click', async () => {
-        if (currentChunkNumber < totalChunks) {
-            await loadChunk(currentChunkNumber + 1);
-        }
-    });
 
     // Update process text function to handle chunks
     async function processText(action, authorStyle = '') {
