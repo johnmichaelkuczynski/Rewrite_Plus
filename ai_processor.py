@@ -38,6 +38,7 @@ def split_text(text, max_chunk_size=4000):  # Reduced from 8000 to 4000
     if len(text) <= max_chunk_size:
         return [text]
 
+    # Split text into paragraphs
     paragraphs = text.split('\n\n')
     chunks = []
     current_chunk = []
@@ -45,6 +46,7 @@ def split_text(text, max_chunk_size=4000):  # Reduced from 8000 to 4000
 
     for paragraph in paragraphs:
         paragraph_size = len(paragraph)
+        # If adding this paragraph would exceed max size and we have content, create a new chunk
         if current_size + paragraph_size > max_chunk_size and current_chunk:
             chunks.append('\n\n'.join(current_chunk))
             current_chunk = [paragraph]
@@ -53,6 +55,7 @@ def split_text(text, max_chunk_size=4000):  # Reduced from 8000 to 4000
             current_chunk.append(paragraph)
             current_size += paragraph_size
 
+    # Add the last chunk if there's anything left
     if current_chunk:
         chunks.append('\n\n'.join(current_chunk))
 

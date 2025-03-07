@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 UPLOAD_FOLDER = 'uploads'
 ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'}
-CHUNK_SIZE = 500  # Approximate words per chunk
+CHUNK_SIZE = 1000  # Reduced chunk size for better readability
 
 # Create uploads directory if it doesn't exist
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -121,8 +121,12 @@ def upload_file():
             else:
                 return jsonify({'error': 'Unsupported file format'}), 400
 
-            # Create text entry and chunks
+            # Split text into chunks for pagination
             chunks = split_text(text, CHUNK_SIZE)
+            if not chunks:
+                return jsonify({'error': 'No text could be extracted'}), 400
+
+            # Create text entry and chunks
             text_entry = models.TextEntry(
                 original_text=text,
                 processed_text="",  # Will be built from chunks
@@ -138,7 +142,8 @@ def upload_file():
                 doc_chunk = models.DocumentChunk(
                     document_id=text_entry.id,
                     chunk_number=i,
-                    original_chunk=chunk
+                    original_chunk=chunk,
+                    processed_chunk=""  # Initialize empty processed text
                 )
                 db.session.add(doc_chunk)
 
@@ -150,7 +155,7 @@ def upload_file():
 
             # Return first chunk
             return jsonify({
-                'text': chunks[0],
+                'text': chunks[0],  # Send only the first chunk
                 'document_id': text_entry.id,
                 'total_chunks': len(chunks),
                 'current_chunk': 1
@@ -158,7 +163,7 @@ def upload_file():
 
         except Exception as e:
             logger.error(f"Error processing file: {str(e)}")
-            return jsonify({'error': 'Error processing file'}), 500
+            return jsonify({'error': f'Error processing file: {str(e)}'}), 500
         finally:
             # Clean up the uploaded file
             if os.path.exists(file_path):
@@ -166,7 +171,7 @@ def upload_file():
 
     except Exception as e:
         logger.error(f"Error in file upload: {str(e)}")
-        return jsonify({'error': 'Error uploading file'}), 500
+        return jsonify({'error': str(e)}), 500
 
 @app.route('/get_chunk', methods=['POST'])
 def get_chunk():
