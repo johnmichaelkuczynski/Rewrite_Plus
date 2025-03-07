@@ -23,13 +23,13 @@ client = Anthropic(api_key=anthropic_key)
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
-def handle_rate_limit(retry_count=0, max_retries=3):
+def handle_rate_limit(retry_count=0, max_retries=5):
     """Handle rate limit by implementing exponential backoff"""
     if retry_count >= max_retries:
-        raise Exception("Max retries exceeded. Please try again later.")
+        raise Exception("Service is currently busy. Please try again in a few moments.")
 
-    wait_time = min(2 ** retry_count, 32)  # Cap at 32 seconds
-    logger.debug(f"Rate limit hit. Waiting {wait_time} seconds before retry.")
+    wait_time = min(4 ** retry_count, 60)  # Cap at 60 seconds
+    logger.debug(f"Service busy. Waiting {wait_time} seconds before retry.")
     time.sleep(wait_time)
     return retry_count + 1
 
@@ -97,6 +97,12 @@ def process_chunk(chunk, action, sophistication, length, maintain_length=False, 
         logger.warning(f"Rate limit error: {str(e)}")
         retry_count = handle_rate_limit(retry_count)
         return process_chunk(chunk, action, sophistication, length, maintain_length, author_style, retry_count)
+    except anthropic.APIStatusError as e:
+        if e.status_code == 529:  # Overloaded error
+            logger.warning(f"Service overloaded: {str(e)}")
+            retry_count = handle_rate_limit(retry_count)
+            return process_chunk(chunk, action, sophistication, length, maintain_length, author_style, retry_count)
+        raise
     except Exception as e:
         logger.error(f"Error processing chunk: {str(e)}")
         if "max retries exceeded" in str(e).lower():
@@ -129,6 +135,8 @@ def process_text(text, action, sophistication=None, length=None, maintain_length
             return '\n\n'.join(results)
     except Exception as e:
         logger.error(f"Error in process_text: {str(e)}")
+        if "service is currently busy" in str(e).lower():
+            return "The service is experiencing high traffic. Please try again in a few moments."
         return f"Error processing text: {str(e)}"
 
 @lru_cache(maxsize=50)
@@ -152,8 +160,14 @@ def chat_with_ai(message, context, retry_count=0):
         logger.warning(f"Rate limit error in chat: {str(e)}")
         retry_count = handle_rate_limit(retry_count)
         return chat_with_ai(message, context, retry_count)
+    except anthropic.APIStatusError as e:
+        if e.status_code == 529:  # Overloaded error
+            logger.warning(f"Service overloaded in chat: {str(e)}")
+            retry_count = handle_rate_limit(retry_count)
+            return chat_with_ai(message, context, retry_count)
+        raise
     except Exception as e:
         logger.error(f"Error in chat_with_ai: {str(e)}")
-        if "max retries exceeded" in str(e).lower():
-            return "Service is currently busy. Please try again in a few moments."
+        if "service is currently busy" in str(e).lower():
+            return "The service is experiencing high traffic. Please try again in a few moments."
         return f"Error in chat: {str(e)}"
