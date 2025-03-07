@@ -47,12 +47,30 @@ def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 def extract_text_from_pdf(file_path):
+    """Extract text from PDF with better error handling"""
     text = []
-    with open(file_path, 'rb') as file:
-        pdf_reader = PyPDF2.PdfReader(file)
-        for page in pdf_reader.pages:
-            text.append(page.extract_text())
-    return '\n'.join(text)
+    try:
+        logger.debug(f"Starting PDF extraction from {file_path}")
+        with open(file_path, 'rb') as file:
+            pdf_reader = PyPDF2.PdfReader(file)
+            for page_num, page in enumerate(pdf_reader.pages, 1):
+                try:
+                    page_text = page.extract_text()
+                    if page_text:
+                        text.append(page_text)
+                    else:
+                        logger.warning(f"No text extracted from page {page_num}")
+                except Exception as page_error:
+                    logger.error(f"Error extracting text from page {page_num}: {str(page_error)}")
+                    continue
+
+        if not text:
+            raise ValueError("No text could be extracted from the PDF")
+
+        return '\n'.join(text)
+    except Exception as e:
+        logger.error(f"Error in PDF extraction: {str(e)}")
+        raise ValueError(f"Could not extract text from PDF: {str(e)}")
 
 def extract_text_from_docx(file_path):
     doc = Document(file_path)

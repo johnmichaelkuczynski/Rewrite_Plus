@@ -680,7 +680,7 @@ requires-dist = [
     { name = "openai", specifier = ">=1.63.0" },
     { name = "pillow", specifier = ">=11.1.0" },
     { name = "psycopg2-binary", specifier = ">=2.9.10" },
-    { name = "pypdf2", specifier = ">=3.0.1" },
+    { name = "pypdf2", specifier = ">=3.0.0" },
     { name = "pytesseract", specifier = ">=0.3.13" },
     { name = "python-docx", specifier = ">=1.1.2" },
     { name = "sqlalchemy", specifier = ">=2.0.38" },
