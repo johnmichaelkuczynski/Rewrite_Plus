@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 UPLOAD_FOLDER = 'uploads'
 ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'}
-CHUNK_SIZE = 2000  # Average words per chunk, adjusted for readability
+CHUNK_SIZE = 500  # Average words per chunk, approximately 1-2 pages
 
 # Create uploads directory if it doesn't exist
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -55,6 +55,7 @@ def chunk_text(text):
 
     for paragraph in paragraphs:
         words = len(paragraph.split())
+        # Create a new chunk if adding this paragraph would exceed the limit
         if current_size + words > CHUNK_SIZE and current_chunk:
             chunks.append('\n\n'.join(current_chunk))
             current_chunk = [paragraph]
@@ -63,9 +64,11 @@ def chunk_text(text):
             current_chunk.append(paragraph)
             current_size += words
 
+    # Add the last chunk if there's anything left
     if current_chunk:
         chunks.append('\n\n'.join(current_chunk))
 
+    # If no chunks were created, treat the entire text as one chunk
     return chunks if chunks else [text]
 
 def extract_text_from_pdf(file_path):
