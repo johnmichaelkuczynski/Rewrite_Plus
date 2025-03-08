@@ -181,7 +181,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Create and insert navigation controls
     const navigationHtml = `
-        <div class="d-flex justify-content-center align-items-center mb-4">
+        <div class="navigation-controls d-flex justify-content-center align-items-center mb-4">
             <button id="prevChunkBtn" class="btn btn-secondary" disabled>Previous Page</button>
             <div class="d-flex align-items-center mx-3">
                 <span class="me-2">Page</span>
@@ -192,9 +192,9 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
     `;
 
-    // Insert navigation at the start of controls section
-    const controlsSection = document.querySelector('.controls-section');
-    controlsSection.insertAdjacentHTML('afterbegin', navigationHtml);
+    // Insert navigation before the row containing input/output sections
+    const rowElement = document.querySelector('.row');
+    rowElement.insertAdjacentHTML('beforebegin', navigationHtml);
 
     // Get navigation elements
     const pageInput = document.getElementById('pageInput');

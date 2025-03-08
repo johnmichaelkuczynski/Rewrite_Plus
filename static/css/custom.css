@@ -71,10 +71,23 @@
     color: white;
 }
 
+/* Navigation Controls */
+.navigation-controls {
+    margin: 1rem auto 2rem;
+    padding: 0.5rem;
+    border-radius: 0.25rem;
+    background-color: var(--bs-dark);
+    width: fit-content;
+}
+
+.navigation-controls .btn {
+    margin: 0 0.5rem;
+}
+
 /* Controls Section */
 .controls-section {
     position: fixed;
-    right: 2rem; /* Increased from 1rem to move controls left */
+    right: 2rem;
     top: 50%;
     transform: translateY(-50%);
     background-color: var(--bs-dark);
@@ -153,12 +166,12 @@
     max-width: 95%;  
     padding-top: 1rem;
     padding-bottom: 1rem;
-    padding-right: 280px; /* Increased from 230px to accommodate controls better */
+    padding-right: 280px; 
 }
 
 /* Chat container */
 .chat-container {
-    height: calc(75vh - 300px); /* Reduced from (100vh - 400px) by ~25% */
+    height: calc(75vh - 300px); 
     display: flex;
     flex-direction: column;
     margin-bottom: 2rem;
@@ -168,8 +181,8 @@
     flex-grow: 1;
     width: 100%;
     margin-bottom: 1rem;
-    height: calc(75vh - 350px); /* Reduced from (100vh - 450px) by ~25% */
-    min-height: 400px; /* Reduced from 500px */
+    height: calc(75vh - 350px); 
+    min-height: 400px; 
 }
 
 /* Utility classes */
