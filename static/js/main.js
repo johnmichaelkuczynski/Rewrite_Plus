@@ -613,4 +613,56 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     styleRewriteBtn.addEventListener('click', handleStyleRewrite);
+
+    // Add author content fetching functionality after the chat-related code
+    async function fetchAuthorContent(author) {
+        try {
+            if (!author.trim()) {
+                showError('Please enter an author name');
+                return;
+            }
+
+            loadingSpinner.style.display = 'block';
+
+            const response = await fetch('/fetch_author_content', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    author: author
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+                showError(data.error);
+                return;
+            }
+
+            inputText.value = data.content;
+        } catch (error) {
+            showError('Error fetching author content. Please try again.');
+            console.error('Author content fetch error:', error);
+        } finally {
+            loadingSpinner.style.display = 'none';
+        }
+    }
+
+    // Add event listener for author content fetching
+    chatInput.addEventListener('keypress', async function(e) {
+        if (e.key === 'Enter') {
+            const inputValue = this.value.trim();
+            if (inputValue.toLowerCase().startsWith('author:')) {
+                // Extract author name after "author:"
+                const author = inputValue.substring(7).trim();
+                await fetchAuthorContent(author);
+                this.value = '';  // Clear input after fetching
+            } else {
+                // Regular chat message
+                sendChatMessage();
+            }
+        }
+    });
 });

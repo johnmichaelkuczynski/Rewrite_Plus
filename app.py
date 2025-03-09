@@ -11,6 +11,7 @@ from PIL import Image
 import pytesseract
 import io
 import base64
+from web_scraper import get_author_content # Added import
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
@@ -374,4 +375,21 @@ def extract_text():
 
     except Exception as e:
         logger.error(f"Error in text extraction: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/fetch_author_content', methods=['POST']) #Added route
+def fetch_author_content(): #Added function
+    try:
+        data = request.get_json()
+        author = data.get('author', '').strip()
+
+        if not author:
+            return jsonify({'error': 'No author name provided'}), 400
+
+        logger.debug(f"Fetching content for author: {author}")
+        content = get_author_content(author)
+
+        return jsonify({'content': content})
+    except Exception as e:
+        logger.error(f"Error in fetch_author_content: {str(e)}")
         return jsonify({'error': str(e)}), 500
