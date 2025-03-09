@@ -115,7 +115,7 @@ def get_public_domain_excerpt(author):
         raise
 
 def get_copyrighted_author_summary(author):
-    """Create a summary of key themes and ideas from the author's work using Perplexity API"""
+    """Create a two-paragraph explanation of the author's ideas in their style using Perplexity API"""
     api_key = os.environ.get("PERPLEXITY_API_KEY")
     if not api_key:
         raise ValueError("Perplexity API key not found")
@@ -132,17 +132,21 @@ def get_copyrighted_author_summary(author):
                 "messages": [
                     {
                         "role": "system",
-                        "content": "You are a knowledgeable literary expert. Provide accurate, factual information about authors and their works."
+                        "content": "You are an expert in literature and academic writing, skilled at explaining complex ideas in an author's distinctive style."
                     },
                     {
                         "role": "user",
-                        "content": f"""Provide a comprehensive but concise overview of {author}'s work that includes:
-                        1. A factual description of their most significant work or concept
-                        2. Their main themes and writing style
-                        3. Their influence on literature or their field
-                        4. A brief analysis of what makes their writing unique
+                        "content": f"""Write two paragraphs (approximately 250 words total) that:
+                        1. Explain one of {author}'s most significant ideas or arguments
+                        2. Write it in {author}'s distinctive writing style, matching their:
+                           - Typical sentence structure
+                           - Vocabulary choices
+                           - Argumentative approach
+                           - Rhetorical patterns
+                        3. Focus on explaining and defending their viewpoint
+                        4. Make it feel like it could be an excerpt from their work
 
-                        Format as a clear, academic summary. Avoid direct quotes longer than a few words."""
+                        The goal is to create new content that captures both their ideas AND their writing style."""
                     }
                 ]
             }
@@ -161,12 +165,11 @@ def get_copyrighted_author_summary(author):
         logger.error(f"Error creating author summary with Perplexity: {str(e)}")
         # Fallback to Claude/Anthropic if Perplexity fails
         logger.info("Falling back to default AI for author summary")
-        return chat_with_ai(f"""Please provide a brief summary about {author}'s work that includes:
-        1. A factual overview of one significant work or concept (2-3 sentences)
-        2. Key themes or ideas they are known for (2-3 points)
-        3. Their influence on their field
-
-        Format the response as a brief academic summary, avoiding any direct quotes or extensive paraphrasing.""", "")
+        return chat_with_ai(f"""Write two paragraphs (approximately 250 words total) that:
+        1. Explain one of {author}'s most significant ideas or arguments
+        2. Write it in {author}'s distinctive writing style
+        3. Focus on explaining and defending their viewpoint
+        4. Make it feel like it could be an excerpt from their work""", "")
 
 def get_author_content(author):
     """Get content based on copyright status"""
@@ -180,7 +183,7 @@ def get_author_content(author):
             return {
                 "content": summary,
                 "is_copyrighted": True,
-                "message": f"Note: Due to copyright restrictions, I cannot provide direct quotes or extensive paraphrases from {author}'s work. Instead, here is a brief academic summary of their key ideas and influence."
+                "message": f"Note: Due to copyright restrictions, I cannot provide direct quotes from {author}'s work. Instead, here is a new explanation of their ideas, written in their characteristic style."
             }
         else:
             # For public domain authors, fetch real excerpt
