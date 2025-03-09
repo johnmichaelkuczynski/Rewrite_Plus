@@ -531,39 +531,74 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             loadingSpinner.style.display = 'block';
 
-            // Use process_chunk endpoint for style rewriting
-            fetch('/process_chunk', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    document_id: currentDocumentId,
-                    chunk_number: currentChunkNumber,
-                    action: 'rewrite',
-                    author_style: authorStyle,
-                    sophistication: '',  // Empty since we're using author style
-                    length: ''  // Keep original length
+            // If we have an active document, use process_chunk
+            if (currentDocumentId && currentChunkNumber) {
+                fetch('/process_chunk', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        document_id: currentDocumentId,
+                        chunk_number: currentChunkNumber,
+                        action: 'rewrite',
+                        author_style: authorStyle,
+                        sophistication: '',  // Empty since we're using author style
+                        length: ''  // Keep original length
+                    })
                 })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.error) {
-                    showError(data.error);
-                    return;
-                }
-                if (data.cached) {
-                    showCacheMessage();
-                }
-                outputText.value = data.chunk.processed_chunk;
-            })
-            .catch(error => {
-                showError('An error occurred while processing the text. Please try again later.');
-                console.error('Style rewrite error:', error);
-            })
-            .finally(() => {
-                loadingSpinner.style.display = 'none';
-            });
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        showError(data.error);
+                        return;
+                    }
+                    if (data.cached) {
+                        showCacheMessage();
+                    }
+                    outputText.value = data.chunk.processed_chunk;
+                })
+                .catch(error => {
+                    showError('An error occurred while processing the text. Please try again later.');
+                    console.error('Style rewrite error:', error);
+                })
+                .finally(() => {
+                    loadingSpinner.style.display = 'none';
+                });
+            } else {
+                // Use regular process endpoint for direct text input
+                fetch('/process', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        text: inputText.value,
+                        action: 'rewrite',
+                        author_style: authorStyle,
+                        sophistication: '',
+                        length: ''
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        showError(data.error);
+                        return;
+                    }
+                    if (data.cached) {
+                        showCacheMessage();
+                    }
+                    outputText.value = data.result;
+                })
+                .catch(error => {
+                    showError('An error occurred while processing the text. Please try again later.');
+                    console.error('Style rewrite error:', error);
+                })
+                .finally(() => {
+                    loadingSpinner.style.display = 'none';
+                });
+            }
         } catch (error) {
             showError('An error occurred. Please try again later.');
             console.error('Style rewrite error:', error);
