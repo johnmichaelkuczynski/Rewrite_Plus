@@ -527,7 +527,48 @@ document.addEventListener('DOMContentLoaded', function() {
             showError('Please enter an author name');
             return;
         }
-        processText('rewrite', authorStyle);
+
+        try {
+            loadingSpinner.style.display = 'block';
+
+            // Use process_chunk endpoint for style rewriting
+            fetch('/process_chunk', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    document_id: currentDocumentId,
+                    chunk_number: currentChunkNumber,
+                    action: 'rewrite',
+                    author_style: authorStyle,
+                    sophistication: '',  // Empty since we're using author style
+                    length: ''  // Keep original length
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+                if (data.cached) {
+                    showCacheMessage();
+                }
+                outputText.value = data.chunk.processed_chunk;
+            })
+            .catch(error => {
+                showError('An error occurred while processing the text. Please try again later.');
+                console.error('Style rewrite error:', error);
+            })
+            .finally(() => {
+                loadingSpinner.style.display = 'none';
+            });
+        } catch (error) {
+            showError('An error occurred. Please try again later.');
+            console.error('Style rewrite error:', error);
+            loadingSpinner.style.display = 'none';
+        }
     }
 
     authorStyleInput.addEventListener('keypress', function(e) {
