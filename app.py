@@ -377,8 +377,8 @@ def extract_text():
         logger.error(f"Error in text extraction: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
-@app.route('/fetch_author_content', methods=['POST']) #Added route
-def fetch_author_content(): #Added function
+@app.route('/fetch_author_content', methods=['POST'])
+def fetch_author_content():
     try:
         data = request.get_json()
         author = data.get('author', '').strip()
@@ -387,9 +387,13 @@ def fetch_author_content(): #Added function
             return jsonify({'error': 'No author name provided'}), 400
 
         logger.debug(f"Fetching content for author: {author}")
-        content = get_author_content(author)
+        result = get_author_content(author)
 
-        return jsonify({'content': content})
+        return jsonify({
+            'content': result['content'],
+            'is_copyrighted': result['is_copyrighted'],
+            'message': result['message']
+        })
     except Exception as e:
         logger.error(f"Error in fetch_author_content: {str(e)}")
         return jsonify({'error': str(e)}), 500

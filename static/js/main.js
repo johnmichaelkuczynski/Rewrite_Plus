@@ -614,7 +614,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     styleRewriteBtn.addEventListener('click', handleStyleRewrite);
 
-    // Add author content fetching functionality after the chat-related code
+    // Update the fetchAuthorContent function in main.js
     async function fetchAuthorContent(author) {
         try {
             if (!author.trim()) {
@@ -641,7 +641,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
+            // Set the content in the input text area
             inputText.value = data.content;
+
+            // If there's a copyright message, display it
+            if (data.message) {
+                showMessage(document.getElementById('cacheMessage'), data.message, 8000);
+            }
         } catch (error) {
             showError('Error fetching author content. Please try again.');
             console.error('Author content fetch error:', error);
