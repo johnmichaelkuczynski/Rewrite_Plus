@@ -70,21 +70,44 @@ def get_actual_passage(author):
         logger.error(f"Error getting actual passage: {str(e)}")
         raise
 
-def create_paraphrase(passage):
+def create_paraphrase(passage_data):
     """Create a copyright-safe paraphrase of the given passage"""
-    prompt = f"""Create a careful paraphrase of the following passage that:
-    1. Maintains the core ideas and themes
-    2. Uses different sentence structures and vocabulary
-    3. Avoids direct quotations
-    4. Preserves the general tone and style
-    5. Is roughly the same length
-
-    Original passage:
-    {passage}
-
-    Begin the paraphrase with: "Based on [Title], here is a paraphrase that captures the essence of this passage:"""
-
     try:
+        # Extract components from the passage data
+        lines = passage_data.split('\n')
+        title = ''
+        context = ''
+        passage = ''
+
+        current_section = None
+        for line in lines:
+            if line.startswith('Title:'):
+                current_section = 'title'
+                title = line.replace('Title:', '').strip()
+            elif line.startswith('Context:'):
+                current_section = 'context'
+                context = line.replace('Context:', '').strip()
+            elif line.startswith('Passage:'):
+                current_section = 'passage'
+            elif current_section == 'passage':
+                passage += line + '\n'
+
+        passage = passage.strip()
+
+        prompt = f"""Create a careful paraphrase of the following passage that:
+        1. Maintains the core ideas and themes
+        2. Uses different sentence structures and vocabulary
+        3. Avoids direct quotations
+        4. Preserves the general tone and style
+        5. Is roughly the same length
+
+        Original work: {title}
+        Original context: {context}
+        Original passage:
+        {passage}
+
+        Begin the paraphrase with: "Based on '{title}', here is a paraphrase that captures the essence of this passage:"""
+
         return chat_with_ai(prompt, passage)
     except Exception as e:
         logger.error(f"Error creating paraphrase: {str(e)}")
@@ -119,8 +142,8 @@ def get_author_content(author):
 
         if copyrighted:
             # For copyrighted authors, get and paraphrase actual content
-            original = get_actual_passage(author)
-            paraphrased = create_paraphrase(original)
+            original_passage = get_actual_passage(author)
+            paraphrased = create_paraphrase(original_passage)
             return {
                 "content": paraphrased,
                 "is_copyrighted": True,
