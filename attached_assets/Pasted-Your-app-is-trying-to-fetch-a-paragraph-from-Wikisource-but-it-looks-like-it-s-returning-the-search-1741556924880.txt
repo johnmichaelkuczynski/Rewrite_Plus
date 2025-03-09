@@ -1,0 +1,65 @@
+Your app is trying to fetch a paragraph from Wikisource, but it looks like it's returning the search results page instead of actual text. The issue is that Wikisource doesn't always return direct results, and it sometimes requires deeper searching.
+
+🔍 What’s Going Wrong?
+Wikisource Search Doesn’t Work for All Names
+
+Some authors don’t have a dedicated author page (e.g., https://en.wikisource.org/wiki/Author:Aristotle).
+Instead, their works might be stored under specific book pages (e.g., Nicomachean Ethics).
+Your App is Grabbing the Wrong Content
+
+It’s not detecting failed searches, so it inserts search instructions into the input text box instead of Aristotle’s actual writing.
+✅ Fix 1: Detect "No Results" and Try a Different Approach
+Modify the Wikisource function to detect failed searches and attempt Wikipedia as a fallback.
+
+🔹 Update the fetch_wikisource_paragraph() Function
+Modify your Python backend so that it doesn’t return search instructions as the text.
+
+python
+Copy
+Edit
+def fetch_wikisource_paragraph(author):
+    """Search for a paragraph from Wikisource"""
+    search_url = f"https://en.wikisource.org/wiki/Author:{author.replace(' ', '_')}"
+    response = requests.get(search_url)
+
+    if response.status_code == 200:
+        soup = BeautifulSoup(response.text, "html.parser")
+        paragraphs = soup.select("div.mw-parser-output > p")  # Wikisource's main structure
+
+        # Check if the page contains "There were no results matching the query."
+        if "There were no results matching the query." in response.text:
+            return None  # Return None so the app can try Wikipedia instead
+
+        if paragraphs:
+            text = "\n\n".join(p.get_text() for p in paragraphs[:2])  # Get first 2 paragraphs
+            return text
+
+    return None  # Return None if search fails
+🔹 Modify fetch_paragraph() to Use Wikipedia if Wikisource Fails
+python
+Copy
+Edit
+@app.route("/fetch_paragraph", methods=["POST"])
+def fetch_paragraph():
+    author = request.json.get("author", "").strip()
+    
+    # Try Wikisource first
+    text = fetch_wikisource_paragraph(author)
+
+    # If no text found, try Wikipedia
+    if not text:
+        text = fetch_wikipedia_snippet(author)
+
+    # If both fail, send a useful error message
+    if not text:
+        text = f"Sorry, no excerpts found for {author}. Try a different author or a specific work."
+
+    return jsonify({"text": text})
+✅ Now the app will:
+
+Detect when Wikisource fails instead of returning a search error.
+Fallback to Wikipedia for text.
+Give a clear message if nothing is found.
+🚀 Next Steps
+Test other authors like "Shakespeare" or "Plato" to see if the search works.
+Do you want to add a book-specific search option (e.g., "Give me a paragraph from Nicomachean Ethics")?
