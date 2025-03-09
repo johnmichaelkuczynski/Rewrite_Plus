@@ -51,58 +51,86 @@ def is_copyrighted(author):
         # If we can't determine, assume copyrighted to be safe
         return True
 
-def generate_style_imitation(author):
-    """Generate a passage in the style of the given author using AI"""
-    prompt = f"""Write a new, original passage (250-300 words) in the exact style of {author}. 
-    The passage should:
-    1. Capture the author's distinctive voice, vocabulary, and sentence structure
-    2. Maintain their typical themes and subject matter
-    3. Be completely original, not a modification of their existing work
-    4. Be approximately one page in length
+def get_actual_passage(author):
+    """Get a real passage from the author's work to paraphrase"""
+    prompt = f"""Please select a significant passage (around 250-300 words) from one of {author}'s most well-known works. 
+    The response should include:
+    1. The title of the work
+    2. A brief context for the passage (1-2 sentences)
+    3. The actual passage
 
-    Format the response exactly like this:
-    From [A Title in the Style of {author}]
-
-    [The generated passage]"""
+    Format:
+    Title: [Work title]
+    Context: [Brief context]
+    Passage: [The actual text]"""
 
     try:
         return chat_with_ai(prompt, "")
     except Exception as e:
-        logger.error(f"Error generating style imitation: {str(e)}")
+        logger.error(f"Error getting actual passage: {str(e)}")
+        raise
+
+def create_paraphrase(passage):
+    """Create a copyright-safe paraphrase of the given passage"""
+    prompt = """Create a careful paraphrase of the following passage that:
+    1. Maintains the core ideas and themes
+    2. Uses different sentence structures and vocabulary
+    3. Avoids direct quotations
+    4. Preserves the general tone and style
+    5. Is roughly the same length
+
+    Original passage:
+    {passage}
+
+    Begin the paraphrase with: "Based on [Title], here is a paraphrase that captures the essence of this passage:"""
+
+    try:
+        return chat_with_ai(prompt, passage)
+    except Exception as e:
+        logger.error(f"Error creating paraphrase: {str(e)}")
+        raise
+
+def get_public_domain_excerpt(author):
+    """Fetch real excerpt for public domain authors"""
+    prompt = f"""Please provide a substantial excerpt from {author}'s work that is approximately one page in length (around 250-300 words). 
+    The response should:
+    1. ONLY include the actual text written by {author} - no commentary
+    2. Be a continuous excerpt from a single work
+    3. Include the title of the work at the beginning
+    4. Be a complete thought or scene
+    5. Include only the most powerful and meaningful passages
+
+    Format:
+    From [Work Title]
+
+    [The exact quote]"""
+
+    try:
+        return chat_with_ai(prompt, "")
+    except Exception as e:
+        logger.error(f"Error getting public domain excerpt: {str(e)}")
         raise
 
 def get_author_content(author):
-    """Get substantial authentic quotes or excerpts from the specified author using AI"""
+    """Get content based on copyright status - direct quotes for public domain, paraphrased content for copyrighted works"""
     try:
         # Check copyright status
         copyrighted = is_copyrighted(author)
 
         if copyrighted:
-            # For copyrighted authors, generate a style imitation
-            imitation = generate_style_imitation(author)
+            # For copyrighted authors, get and paraphrase actual content
+            original = get_actual_passage(author)
+            paraphrased = create_paraphrase(original)
             return {
-                "content": imitation,
+                "content": paraphrased,
                 "is_copyrighted": True,
-                "message": f"Note: Due to copyright restrictions, this is an AI-generated passage in the style of {author}, not an actual excerpt."
+                "message": f"Note: Due to copyright restrictions, this is a careful paraphrase of {author}'s work, not a direct quote."
             }
         else:
             # For public domain authors, fetch real excerpt
-            prompt = f"""Please provide a substantial excerpt from {author}'s work that is approximately one page in length (around 250-300 words). 
-            The response should:
-            1. ONLY include the actual text written by {author} - no commentary, analysis, or context
-            2. Be a continuous excerpt from a single work, not multiple quotes stitched together
-            3. Include the title of the work at the beginning
-            4. Be a complete thought or scene, not cut off mid-sentence
-            5. Include only the most powerful and meaningful passages
-
-            Format the response exactly like this, with no additional text:
-            From [Work Title]
-
-            [The exact quote]"""
-
-            response = chat_with_ai(prompt, "")
+            excerpt = get_public_domain_excerpt(author)
             return {
-                "content": response,
+                "content": excerpt,
                 "is_copyrighted": False,
                 "message": None
             }
