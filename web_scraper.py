@@ -1,9 +1,51 @@
 import logging
+import os
+import requests
 from datetime import datetime
 from ai_processor import chat_with_ai
 
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
+
+def validate_perplexity_key():
+    """Validate the Perplexity API key with a simple test request"""
+    api_key = os.environ.get("PERPLEXITY_API_KEY")
+    if not api_key:
+        logger.error("Perplexity API key not found in environment")
+        return False
+
+    try:
+        response = requests.post(
+            "https://api.perplexity.ai/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json"
+            },
+            json={
+                "model": "llama-3.1-sonar-small-128k-online",
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "Validate API key with minimal response."
+                    },
+                    {
+                        "role": "user",
+                        "content": "Test connection"
+                    }
+                ],
+                "max_tokens": 5
+            }
+        )
+
+        if response.status_code == 200:
+            logger.debug("Perplexity API key validated successfully")
+            return True
+        else:
+            logger.error(f"Perplexity API validation failed: {response.status_code}")
+            return False
+    except Exception as e:
+        logger.error(f"Error validating Perplexity API key: {str(e)}")
+        return False
 
 def is_copyrighted(author):
     """
@@ -73,19 +115,58 @@ def get_public_domain_excerpt(author):
         raise
 
 def get_copyrighted_author_summary(author):
-    """Create a summary of key themes and ideas from the author's work"""
-    prompt = f"""Please provide a brief summary about {author}'s work that includes:
-    1. A factual overview of one significant work or concept (2-3 sentences)
-    2. Key themes or ideas they are known for (2-3 points)
-    3. Their influence on their field
-
-    Format the response as a brief academic summary, avoiding any direct quotes or extensive paraphrasing."""
+    """Create a summary of key themes and ideas from the author's work using Perplexity API"""
+    api_key = os.environ.get("PERPLEXITY_API_KEY")
+    if not api_key:
+        raise ValueError("Perplexity API key not found")
 
     try:
-        return chat_with_ai(prompt, "")
+        response = requests.post(
+            "https://api.perplexity.ai/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json"
+            },
+            json={
+                "model": "llama-3.1-sonar-small-128k-online",
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "You are a knowledgeable literary expert. Provide accurate, factual information about authors and their works."
+                    },
+                    {
+                        "role": "user",
+                        "content": f"""Provide a comprehensive but concise overview of {author}'s work that includes:
+                        1. A factual description of their most significant work or concept
+                        2. Their main themes and writing style
+                        3. Their influence on literature or their field
+                        4. A brief analysis of what makes their writing unique
+
+                        Format as a clear, academic summary. Avoid direct quotes longer than a few words."""
+                    }
+                ]
+            }
+        )
+
+        if response.status_code != 200:
+            raise Exception(f"Perplexity API error: {response.status_code}")
+
+        data = response.json()
+        if not data.get('choices') or not data['choices'][0].get('message'):
+            raise Exception("Invalid response format from Perplexity API")
+
+        return data['choices'][0]['message']['content']
+
     except Exception as e:
-        logger.error(f"Error creating author summary: {str(e)}")
-        raise
+        logger.error(f"Error creating author summary with Perplexity: {str(e)}")
+        # Fallback to Claude/Anthropic if Perplexity fails
+        logger.info("Falling back to default AI for author summary")
+        return chat_with_ai(f"""Please provide a brief summary about {author}'s work that includes:
+        1. A factual overview of one significant work or concept (2-3 sentences)
+        2. Key themes or ideas they are known for (2-3 points)
+        3. Their influence on their field
+
+        Format the response as a brief academic summary, avoiding any direct quotes or extensive paraphrasing.""", "")
 
 def get_author_content(author):
     """Get content based on copyright status"""
