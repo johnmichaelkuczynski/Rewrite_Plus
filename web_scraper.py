@@ -72,7 +72,7 @@ def get_actual_passage(author):
 
 def create_paraphrase(passage):
     """Create a copyright-safe paraphrase of the given passage"""
-    prompt = """Create a careful paraphrase of the following passage that:
+    prompt = f"""Create a careful paraphrase of the following passage that:
     1. Maintains the core ideas and themes
     2. Uses different sentence structures and vocabulary
     3. Avoids direct quotations
