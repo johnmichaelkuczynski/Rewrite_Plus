@@ -51,68 +51,6 @@ def is_copyrighted(author):
         # If we can't determine, assume copyrighted to be safe
         return True
 
-def get_actual_passage(author):
-    """Get a real passage from the author's work to paraphrase"""
-    prompt = f"""Please select a significant passage (around 250-300 words) from one of {author}'s most well-known works. 
-    The response should include:
-    1. The title of the work
-    2. A brief context for the passage (1-2 sentences)
-    3. The actual passage
-
-    Format:
-    Title: [Work title]
-    Context: [Brief context]
-    Passage: [The actual text]"""
-
-    try:
-        return chat_with_ai(prompt, "")
-    except Exception as e:
-        logger.error(f"Error getting actual passage: {str(e)}")
-        raise
-
-def create_paraphrase(passage_data):
-    """Create a copyright-safe paraphrase of the given passage"""
-    try:
-        # Extract components from the passage data
-        lines = passage_data.split('\n')
-        title = ''
-        context = ''
-        passage = ''
-
-        current_section = None
-        for line in lines:
-            if line.startswith('Title:'):
-                current_section = 'title'
-                title = line.replace('Title:', '').strip()
-            elif line.startswith('Context:'):
-                current_section = 'context'
-                context = line.replace('Context:', '').strip()
-            elif line.startswith('Passage:'):
-                current_section = 'passage'
-            elif current_section == 'passage':
-                passage += line + '\n'
-
-        passage = passage.strip()
-
-        prompt = f"""Create a careful paraphrase of the following passage that:
-        1. Maintains the core ideas and themes
-        2. Uses different sentence structures and vocabulary
-        3. Avoids direct quotations
-        4. Preserves the general tone and style
-        5. Is roughly the same length
-
-        Original work: {title}
-        Original context: {context}
-        Original passage:
-        {passage}
-
-        Begin the paraphrase with: "Based on '{title}', here is a paraphrase that captures the essence of this passage:"""
-
-        return chat_with_ai(prompt, passage)
-    except Exception as e:
-        logger.error(f"Error creating paraphrase: {str(e)}")
-        raise
-
 def get_public_domain_excerpt(author):
     """Fetch real excerpt for public domain authors"""
     prompt = f"""Please provide a substantial excerpt from {author}'s work that is approximately one page in length (around 250-300 words). 
@@ -134,20 +72,34 @@ def get_public_domain_excerpt(author):
         logger.error(f"Error getting public domain excerpt: {str(e)}")
         raise
 
+def get_copyrighted_author_summary(author):
+    """Create a summary of key themes and ideas from the author's work"""
+    prompt = f"""Please provide a brief summary about {author}'s work that includes:
+    1. A factual overview of one significant work or concept (2-3 sentences)
+    2. Key themes or ideas they are known for (2-3 points)
+    3. Their influence on their field
+
+    Format the response as a brief academic summary, avoiding any direct quotes or extensive paraphrasing."""
+
+    try:
+        return chat_with_ai(prompt, "")
+    except Exception as e:
+        logger.error(f"Error creating author summary: {str(e)}")
+        raise
+
 def get_author_content(author):
-    """Get content based on copyright status - direct quotes for public domain, paraphrased content for copyrighted works"""
+    """Get content based on copyright status"""
     try:
         # Check copyright status
         copyrighted = is_copyrighted(author)
 
         if copyrighted:
-            # For copyrighted authors, get and paraphrase actual content
-            original_passage = get_actual_passage(author)
-            paraphrased = create_paraphrase(original_passage)
+            # For copyrighted authors, provide a summary instead
+            summary = get_copyrighted_author_summary(author)
             return {
-                "content": paraphrased,
+                "content": summary,
                 "is_copyrighted": True,
-                "message": f"Note: Due to copyright restrictions, this is a careful paraphrase of {author}'s work, not a direct quote."
+                "message": f"Note: Due to copyright restrictions, I cannot provide direct quotes or extensive paraphrases from {author}'s work. Instead, here is a brief academic summary of their key ideas and influence."
             }
         else:
             # For public domain authors, fetch real excerpt
