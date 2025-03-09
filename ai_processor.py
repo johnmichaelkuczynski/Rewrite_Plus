@@ -58,10 +58,23 @@ def process_chunk(chunk, action, sophistication, length, maintain_length=False, 
             length = f"approximately {word_count} words"
 
         length_instruction = f" The output should be {length}." if length else ""
-        style_instruction = f" Write this in the style of {author_style}, mimicking their writing style, tone, and typical expressions." if author_style else ""
 
+        # Enhanced author style instruction
+        style_instruction = ""
+        if author_style:
+            style_instruction = f"""
+Rewrite this text in the exact style of {author_style}. Carefully mimic:
+1. Their distinct vocabulary and word choices
+2. Their characteristic sentence structures and patterns
+3. Their unique philosophical or theoretical perspectives
+4. Their typical rhetorical devices and argumentative style
+5. The tone and voice they're known for
+
+Make it unmistakably recognizable as {author_style}'s writing."""
+
+        # Modify prompt construction to prioritize author style
         prompt = {
-            'rewrite': f"Rewrite the following text{' for ' + sophistication if not author_style else ''}{style_instruction}{length_instruction} Preserve the original length as closely as possible:\n\n",
+            'rewrite': f"{'Transform the following text.' + style_instruction if author_style else 'Rewrite the following text for ' + sophistication}{length_instruction}\n\n",
             'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n",
             'expand': f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n"
         }[action]
@@ -71,7 +84,10 @@ def process_chunk(chunk, action, sophistication, length, maintain_length=False, 
         message = current_client.messages.create(
             model=MODEL,
             messages=[
-                {"role": "user", "content": f"{prompt}{chunk}"}
+                {
+                    "role": "user", 
+                    "content": f"{prompt}{chunk}"
+                }
             ],
             max_tokens=4000
         )
