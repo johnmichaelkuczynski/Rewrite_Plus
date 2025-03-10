@@ -657,13 +657,22 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Add event listener for input text area to handle author functionality
-    inputText.addEventListener('input', async function(e) {
-        const text = this.value.trim().toLowerCase();
-        if (text.startsWith('author:')) {
-            const author = text.substring(7).trim();
-            if (author) {
-                await fetchAuthorContent(author);
-                this.value = '';  // Clear input after fetching
+    inputText.addEventListener('keypress', async function(e) {
+        if (e.key === 'Enter') {
+            const text = this.value.trim().toLowerCase();
+            if (text.startsWith('author:')) {
+                const author = text.substring(7).trim();
+                if (author) {
+                    const currentText = this.value;  // Store current text
+                    await fetchAuthorContent(author);
+                    // Only clear if fetch was successful (no error shown)
+                    if (!document.getElementById('errorMessage').style.display || 
+                        document.getElementById('errorMessage').style.display === 'none') {
+                        this.value = '';  // Clear input after successful fetch
+                    } else {
+                        this.value = currentText;  // Restore text if fetch failed
+                    }
+                }
             }
         }
     });
