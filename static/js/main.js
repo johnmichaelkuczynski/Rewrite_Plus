@@ -656,18 +656,14 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Add event listener for author content fetching
-    chatInput.addEventListener('keypress', async function(e) {
-        if (e.key === 'Enter') {
-            const inputValue = this.value.trim();
-            if (inputValue.toLowerCase().startsWith('author:')) {
-                // Extract author name after "author:"
-                const author = inputValue.substring(7).trim();
+    // Add event listener for input text area to handle author functionality
+    inputText.addEventListener('input', async function(e) {
+        const text = this.value.trim().toLowerCase();
+        if (text.startsWith('author:')) {
+            const author = text.substring(7).trim();
+            if (author) {
                 await fetchAuthorContent(author);
                 this.value = '';  // Clear input after fetching
-            } else {
-                // Regular chat message
-                sendChatMessage();
             }
         }
     });
