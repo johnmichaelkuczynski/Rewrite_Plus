@@ -623,6 +623,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             loadingSpinner.style.display = 'block';
+            console.log('Fetching content for author:', author);  // Debug log
 
             const response = await fetch('/fetch_author_content', {
                 method: 'POST',
