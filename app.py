@@ -3,7 +3,6 @@ import logging
 from flask import Flask, render_template, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
-from web_scraper import get_author_content  # Import the author content fetcher
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
@@ -33,24 +32,3 @@ with app.app_context():
 @app.route('/')
 def index():
     return render_template('index.html')
-
-@app.route('/fetch_author_content', methods=['POST'])
-def fetch_author_content():
-    try:
-        data = request.get_json()
-        author = data.get('author', '').strip()
-
-        if not author:
-            return jsonify({'error': 'No author name provided'}), 400
-
-        logger.debug(f"Fetching content for author: {author}")
-        result = get_author_content(author)
-
-        return jsonify({
-            'content': result['content'],
-            'is_copyrighted': result['is_copyrighted'],
-            'message': result['message']
-        })
-    except Exception as e:
-        logger.error(f"Error in fetch_author_content: {str(e)}")
-        return jsonify({'error': str(e)}), 500
