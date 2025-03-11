@@ -3,7 +3,7 @@ import logging
 from flask import Flask, render_template, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
-from ai_processor import process_text, chat_with_ai
+from ai_processor import process_text, chat_with_ai, split_text #Import split_text here
 from werkzeug.utils import secure_filename
 import PyPDF2
 from docx import Document
@@ -69,15 +69,20 @@ def upload_file():
                 with open(file_path, 'rb') as pdf_file:
                     pdf_reader = PyPDF2.PdfReader(pdf_file)
                     for page in pdf_reader.pages:
-                        text += page.extract_text() + "\n\n"
+                        page_text = page.extract_text()
+                        # Preserve paragraph breaks
+                        text += page_text.strip() + "\n\n"
 
             elif file_ext in ['.doc', '.docx']:
                 doc = Document(file_path)
                 for para in doc.paragraphs:
-                    text += para.text + "\n\n"
+                    if para.text.strip():  # Skip empty paragraphs
+                        text += para.text.strip() + "\n\n"
 
             elif file_ext in ['.jpg', '.jpeg', '.png']:
                 text = pytesseract.image_to_string(Image.open(file_path))
+                # Clean up OCR output
+                text = "\n\n".join(line.strip() for line in text.split("\n") if line.strip())
 
             else:
                 return jsonify({'error': 'Unsupported file format'}), 400
@@ -85,31 +90,39 @@ def upload_file():
             # Clean up the file after extraction
             os.remove(file_path)
 
+            # Remove excessive newlines while preserving paragraph structure
+            text = "\n\n".join(para.strip() for para in text.split("\n\n") if para.strip())
+
+            # Split into chunks if text is large (reusing split_text from ai_processor)
+            chunks = split_text(text)
+            total_chunks = len(chunks)
+
             # Create document entry
             document = models.TextEntry(
                 original_text=text,
                 processed_text="",
                 action="upload",
                 complexity="",
-                total_chunks=1
+                total_chunks=total_chunks
             )
             db.session.add(document)
             db.session.commit()
 
-            # Create first chunk
-            chunk = models.DocumentChunk(
-                document_id=document.id,
-                chunk_number=1,
-                original_chunk=text,
-                is_processed=False
-            )
-            db.session.add(chunk)
+            # Create chunks
+            for i, chunk_text in enumerate(chunks, 1):
+                chunk = models.DocumentChunk(
+                    document_id=document.id,
+                    chunk_number=i,
+                    original_chunk=chunk_text,
+                    is_processed=False
+                )
+                db.session.add(chunk)
             db.session.commit()
 
             return jsonify({
                 'document_id': document.id,
                 'current_chunk': 1,
-                'total_chunks': 1,
+                'total_chunks': total_chunks,
                 'text': text
             })
 
