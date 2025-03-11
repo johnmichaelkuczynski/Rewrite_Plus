@@ -6,10 +6,7 @@ from anthropic import Anthropic
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import logging
-
-# the newest Anthropic model is "claude-3-5-sonnet-20241022" which was released October 22, 2024.
-# do not change this unless explicitly requested by the user
-MODEL = "claude-3-5-sonnet-20241022"
+from web_scraper import get_author_content
 
 # Initialize logging
 logging.basicConfig(level=logging.DEBUG)
@@ -57,24 +54,47 @@ def process_chunk(chunk, action, sophistication, length, maintain_length=False, 
             word_count = len(chunk.split())
             length = f"approximately {word_count} words"
 
+        if author_style:
+            # Get author's style content first
+            author_content = get_author_content(author_style)
+            style_content = author_content["content"]
+            style_message = author_content["message"]
+
+            # Build style analysis prompt
+            style_prompt = f"""Analyze this text which represents {author_style}'s writing style:
+
+{style_content}
+
+Now, rewrite the following text to perfectly match {author_style}'s:
+1. Sentence structure and patterns
+2. Vocabulary choices
+3. Rhetorical devices
+4. Philosophical perspective
+5. Characteristic tone and voice
+
+Text to rewrite:
+{chunk}
+
+Keep the same basic meaning but make it unmistakably recognizable as {author_style}'s writing."""
+
+            message = current_client.messages.create(
+                model=MODEL,
+                messages=[{
+                    "role": "user",
+                    "content": style_prompt
+                }],
+                max_tokens=4000
+            )
+
+            result = message.content[0].text
+            if style_message:
+                result = f"{style_message}\n\n{result}"
+            return result
+
         length_instruction = f" The output should be {length}." if length else ""
 
-        # Enhanced author style instruction
-        style_instruction = ""
-        if author_style:
-            style_instruction = f"""
-Rewrite this text in the exact style of {author_style}. Carefully mimic:
-1. Their distinct vocabulary and word choices
-2. Their characteristic sentence structures and patterns
-3. Their unique philosophical or theoretical perspectives
-4. Their typical rhetorical devices and argumentative style
-5. The tone and voice they're known for
-
-Make it unmistakably recognizable as {author_style}'s writing."""
-
-        # Modify prompt construction to prioritize author style
         prompt = {
-            'rewrite': f"{'Transform the following text.' + style_instruction if author_style else 'Rewrite the following text for ' + sophistication}{length_instruction}\n\n",
+            'rewrite': f"Rewrite the following text for {sophistication}{length_instruction}\n\n",
             'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n",
             'expand': f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n"
         }[action]
@@ -83,12 +103,10 @@ Make it unmistakably recognizable as {author_style}'s writing."""
 
         message = current_client.messages.create(
             model=MODEL,
-            messages=[
-                {
-                    "role": "user", 
-                    "content": f"{prompt}{chunk}"
-                }
-            ],
+            messages=[{
+                "role": "user", 
+                "content": f"{prompt}{chunk}"
+            }],
             max_tokens=4000
         )
         return message.content[0].text
