@@ -46,6 +46,36 @@ with app.app_context():
 def index():
     return render_template('index.html')
 
+def clean_text(text):
+    """Clean up text from encoding artifacts and normalize characters"""
+    replacements = {
+        '�': "'",  # Fix single quotes
+        '"': '"',  # Fix double quotes
+        '"': '"',  # Fix double quotes
+        ''': "'",  # Fix single quotes
+        ''': "'",  # Fix single quotes
+        '–': '-',  # Fix en-dash
+        '—': '-',  # Fix em-dash
+        '\u2028': '\n',  # Line separator
+        '\u2029': '\n',  # Paragraph separator
+    }
+
+    for old, new in replacements.items():
+        text = text.replace(old, new)
+
+    # Remove any remaining non-printable characters
+    text = ''.join(char for char in text if char.isprintable() or char in ['\n', '\t', ' '])
+
+    # Normalize whitespace while preserving paragraph structure
+    lines = text.split('\n')
+    cleaned_lines = [line.strip() for line in lines]
+    text = '\n'.join(line for line in cleaned_lines if line)
+
+    # Ensure consistent paragraph breaks
+    text = '\n\n'.join(para.strip() for para in text.split('\n\n') if para.strip())
+
+    return text
+
 @app.route('/upload', methods=['POST'])
 def upload_file():
     try:
@@ -70,19 +100,21 @@ def upload_file():
                     pdf_reader = PyPDF2.PdfReader(pdf_file)
                     for page in pdf_reader.pages:
                         page_text = page.extract_text()
-                        # Preserve paragraph breaks
-                        text += page_text.strip() + "\n\n"
+                        # Clean and preserve paragraph breaks
+                        text += clean_text(page_text) + "\n\n"
 
             elif file_ext in ['.doc', '.docx']:
                 doc = Document(file_path)
+                paragraphs = []
                 for para in doc.paragraphs:
                     if para.text.strip():  # Skip empty paragraphs
-                        text += para.text.strip() + "\n\n"
+                        paragraphs.append(clean_text(para.text))
+                text = '\n\n'.join(paragraphs)
 
             elif file_ext in ['.jpg', '.jpeg', '.png']:
                 text = pytesseract.image_to_string(Image.open(file_path))
                 # Clean up OCR output
-                text = "\n\n".join(line.strip() for line in text.split("\n") if line.strip())
+                text = clean_text(text)
 
             else:
                 return jsonify({'error': 'Unsupported file format'}), 400
@@ -90,10 +122,10 @@ def upload_file():
             # Clean up the file after extraction
             os.remove(file_path)
 
-            # Remove excessive newlines while preserving paragraph structure
-            text = "\n\n".join(para.strip() for para in text.split("\n\n") if para.strip())
+            # Ensure consistent paragraph breaks
+            text = '\n\n'.join(para.strip() for para in text.split('\n\n') if para.strip())
 
-            # Split into chunks if text is large (reusing split_text from ai_processor)
+            # Split into chunks if text is large
             chunks = split_text(text)
             total_chunks = len(chunks)
 
