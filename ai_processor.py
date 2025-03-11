@@ -38,10 +38,9 @@ def process_chunk(chunk, action, sophistication, length, maintain_length=False, 
         length_instruction = f" The output should be {length}." if length else ""
 
         # Author style matching - the core feature that must work perfectly
-        style_instruction = ""
         if author_style:
-            style_instruction = f"""
-You must rewrite this text to perfectly match {author_style}'s writing style. Your rewrite should be so accurate that it would be indistinguishable from {author_style}'s actual writing.
+            system_prompt = f"You are an expert in {author_style}'s writing style with comprehensive knowledge of their work. Your task is to rewrite text to perfectly match their authentic voice."
+            user_prompt = f"""Rewrite this text to perfectly match {author_style}'s writing style. Your rewrite should be so accurate that it would be indistinguishable from {author_style}'s actual writing.
 
 Before rewriting, deeply analyze:
 1. {author_style}'s exact vocabulary choices and linguistic patterns
@@ -50,35 +49,37 @@ Before rewriting, deeply analyze:
 4. Their signature rhetorical devices and argumentative style
 5. Their characteristic tone and mannerisms
 
-The goal is to make this read as if {author_style} wrote it themselves. Begin:"""
+Text to rewrite:
+{chunk}"""
 
-        # Construct prompt based on action type
+            message = current_client.messages.create(
+                model=MODEL,
+                system=system_prompt,  # System prompt as top-level parameter
+                messages=[{
+                    "role": "user",
+                    "content": user_prompt
+                }],
+                max_tokens=4000,
+                temperature=0.2  # Lower temperature for more precise style matching
+            )
+            return message.content[0].text
+
+        # Non-author style processing
         prompt = {
-            'rewrite': f"{'Transform the following text.' + style_instruction if author_style else 'Rewrite the following text for ' + sophistication}{length_instruction}\n\n",
+            'rewrite': f"Rewrite the following text for {sophistication}{length_instruction}\n\n",
             'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n",
             'expand': f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n"
         }[action]
 
         logger.debug(f"Processing chunk of size {len(chunk)} with action {action}")
 
-        # Set up messages with system prompt for author style
-        messages = []
-        if author_style:
-            messages.append({
-                "role": "system",
-                "content": f"You are an expert in {author_style}'s writing style with comprehensive knowledge of their work. Your task is to rewrite text to perfectly match their authentic voice."
-            })
-
-        messages.append({
-            "role": "user",
-            "content": f"{prompt}{chunk}"
-        })
-
         message = current_client.messages.create(
             model=MODEL,
-            messages=messages,
-            max_tokens=4000,
-            temperature=0.2  # Lower temperature for more precise style matching
+            messages=[{
+                "role": "user", 
+                "content": f"{prompt}{chunk}"
+            }],
+            max_tokens=4000
         )
         return message.content[0].text
 
