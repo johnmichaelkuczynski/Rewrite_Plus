@@ -37,27 +37,22 @@ def process_chunk(chunk, action, sophistication, length, maintain_length=False, 
 
         length_instruction = f" The output should be {length}." if length else ""
 
-        # Enhanced author style instruction with meticulous style matching
+        # Author style matching - the core feature that must work perfectly
         style_instruction = ""
         if author_style:
             style_instruction = f"""
-IMPORTANT: You must rewrite this text to be INDISTINGUISHABLE from {author_style}'s authentic writing. 
-Study and replicate with absolute precision:
+You must rewrite this text to perfectly match {author_style}'s writing style. Your rewrite should be so accurate that it would be indistinguishable from {author_style}'s actual writing.
 
-1. {author_style}'s exact vocabulary and unique word choices
-2. Their specific sentence structures and patterns
-3. Their distinctive philosophical viewpoint and way of thinking
-4. Their characteristic rhetorical devices and argumentative style
-5. Their precise tone, voice and mannerisms
-6. The way they construct and sequence their arguments
-7. Their trademark stylistic flourishes and habits
+Before rewriting, deeply analyze:
+1. {author_style}'s exact vocabulary choices and linguistic patterns
+2. Their unique sentence structures and rhythms
+3. Their philosophical viewpoint and way of thinking
+4. Their signature rhetorical devices and argumentative style
+5. Their characteristic tone and mannerisms
 
-The rewritten text must read as if it was a newly discovered piece of {author_style}'s original writing.
-Analyze their style meticulously before rewriting.
+The goal is to make this read as if {author_style} wrote it themselves. Begin:"""
 
-Using these exact patterns, rewrite the following text to be unmistakably in {author_style}'s authentic voice:"""
-
-        # Construct prompt with enhanced style emphasis
+        # Construct prompt based on action type
         prompt = {
             'rewrite': f"{'Transform the following text.' + style_instruction if author_style else 'Rewrite the following text for ' + sophistication}{length_instruction}\n\n",
             'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n",
@@ -66,12 +61,12 @@ Using these exact patterns, rewrite the following text to be unmistakably in {au
 
         logger.debug(f"Processing chunk of size {len(chunk)} with action {action}")
 
-        # Add system message for author style
+        # Set up messages with system prompt for author style
         messages = []
         if author_style:
             messages.append({
                 "role": "system",
-                "content": f"You are an expert in {author_style}'s writing with deep knowledge of their complete works, philosophical perspectives, and characteristic patterns. You must maintain absolute fidelity to their authentic style."
+                "content": f"You are an expert in {author_style}'s writing style with comprehensive knowledge of their work. Your task is to rewrite text to perfectly match their authentic voice."
             })
 
         messages.append({
@@ -227,76 +222,3 @@ def split_text(text, max_chunk_size=4000):
         chunks.append('\n\n'.join(current_chunk))
 
     return chunks
-
-from web_scraper import get_author_content
-def get_perplexity_style_rewrite(text, author_style):
-    """Use Perplexity API for advanced style analysis and rewriting"""
-    try:
-        if not perplexity_key:
-            raise ValueError("Perplexity API key not found")
-
-        # First get authentic author content for style analysis
-        author_content = get_author_content(author_style)
-        style_content = author_content["content"]
-        style_message = author_content["message"]
-
-        # Construct a detailed prompt for Perplexity
-        messages = [
-            {
-                "role": "system",
-                "content": f"You are an expert in {author_style}'s writing style, with deep knowledge of their work, philosophical perspectives, and characteristic writing patterns."
-            },
-            {
-                "role": "user",
-                "content": f"""First, analyze this authentic sample of {author_style}'s writing:
-
-{style_content}
-
-Now, rewrite the following text to perfectly match {author_style}'s unique style. The rewrite must be UNMISTAKABLY in their voice, matching:
-1. Their exact sentence structures and patterns
-2. Their specific vocabulary and word choices
-3. Their signature rhetorical devices
-4. Their philosophical worldview and perspective
-5. Their characteristic tone and argumentative approach
-
-Text to rewrite:
-{text}
-
-Make it read as if it was a newly discovered piece of {author_style}'s writing."""
-            }
-        ]
-
-        response = requests.post(
-            "https://api.perplexity.ai/chat/completions",
-            headers={
-                "Authorization": f"Bearer {perplexity_key}",
-                "Content-Type": "application/json"
-            },
-            json={
-                "model": "llama-3.1-sonar-small-128k-online",
-                "messages": messages,
-                "temperature": 0.3  # Lower temperature for more focused style matching
-            }
-        )
-
-        if response.status_code != 200:
-            raise Exception(f"Perplexity API error: {response.status_code}")
-
-        data = response.json()
-        if not data.get('choices') or not data['choices'][0].get('message'):
-            raise Exception("Invalid response format from Perplexity API")
-
-        result = data['choices'][0]['message']['content']
-
-        if style_message:
-            result = f"{style_message}\n\n{result}"
-
-        return result
-
-    except Exception as e:
-        logger.error(f"Error in Perplexity style rewrite: {str(e)}")
-        # Fall back to Anthropic if Perplexity fails
-        return None
-
-import requests
-perplexity_key = os.environ.get('PERPLEXITY_API_KEY')
