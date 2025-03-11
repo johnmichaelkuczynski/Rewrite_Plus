@@ -4,6 +4,11 @@ from flask import Flask, render_template, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
 from ai_processor import process_text, chat_with_ai
+from werkzeug.utils import secure_filename
+import PyPDF2
+from docx import Document
+from PIL import Image
+import pytesseract
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
@@ -23,6 +28,13 @@ app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_pre_ping": True,
 }
 
+# Configure upload settings
+UPLOAD_FOLDER = 'uploads'
+if not os.path.exists(UPLOAD_FOLDER):
+    os.makedirs(UPLOAD_FOLDER)
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = 300 * 1024 * 1024  # 300MB max file size
+
 # Initialize the app with the extension
 db.init_app(app)
 
@@ -33,6 +45,84 @@ with app.app_context():
 @app.route('/')
 def index():
     return render_template('index.html')
+
+@app.route('/upload', methods=['POST'])
+def upload_file():
+    try:
+        if 'file' not in request.files:
+            return jsonify({'error': 'No file uploaded'}), 400
+
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'error': 'No file selected'}), 400
+
+        filename = secure_filename(file.filename)
+        file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        file.save(file_path)
+
+        # Extract text based on file type
+        text = ""
+        file_ext = os.path.splitext(filename)[1].lower()
+
+        try:
+            if file_ext == '.pdf':
+                with open(file_path, 'rb') as pdf_file:
+                    pdf_reader = PyPDF2.PdfReader(pdf_file)
+                    for page in pdf_reader.pages:
+                        text += page.extract_text() + "\n\n"
+
+            elif file_ext in ['.doc', '.docx']:
+                doc = Document(file_path)
+                for para in doc.paragraphs:
+                    text += para.text + "\n\n"
+
+            elif file_ext in ['.jpg', '.jpeg', '.png']:
+                text = pytesseract.image_to_string(Image.open(file_path))
+
+            else:
+                return jsonify({'error': 'Unsupported file format'}), 400
+
+            # Clean up the file after extraction
+            os.remove(file_path)
+
+            # Create document entry
+            document = models.TextEntry(
+                original_text=text,
+                processed_text="",
+                action="upload",
+                complexity="",
+                total_chunks=1
+            )
+            db.session.add(document)
+            db.session.commit()
+
+            # Create first chunk
+            chunk = models.DocumentChunk(
+                document_id=document.id,
+                chunk_number=1,
+                original_chunk=text,
+                is_processed=False
+            )
+            db.session.add(chunk)
+            db.session.commit()
+
+            return jsonify({
+                'document_id': document.id,
+                'current_chunk': 1,
+                'total_chunks': 1,
+                'text': text
+            })
+
+        except Exception as e:
+            logger.error(f"Error processing file: {str(e)}")
+            # Clean up on error
+            if os.path.exists(file_path):
+                os.remove(file_path)
+            return jsonify({'error': f'Error processing file: {str(e)}'}), 500
+
+    except Exception as e:
+        logger.error(f"Error in upload: {str(e)}")
+        return jsonify({'error': str(e)}), 500
 
 @app.route('/process', methods=['POST'])
 def process():
