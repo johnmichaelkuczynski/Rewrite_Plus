@@ -216,6 +216,38 @@ def process_chunk_route():
         logger.error(f"Error in /process_chunk: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/get_chunk', methods=['POST'])
+def get_chunk():
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+
+        document_id = data.get('document_id')
+        chunk_number = data.get('chunk_number')
+
+        # Get document and chunk
+        document = models.TextEntry.query.get(document_id)
+        if not document:
+            return jsonify({'error': 'Document not found'}), 404
+
+        chunk = models.DocumentChunk.query.filter_by(
+            document_id=document_id,
+            chunk_number=chunk_number
+        ).first()
+        if not chunk:
+            return jsonify({'error': 'Chunk not found'}), 404
+
+        return jsonify({
+            'chunk': chunk.to_dict(),
+            'total_chunks': document.total_chunks,
+            'text': chunk.original_chunk
+        })
+
+    except Exception as e:
+        logger.error(f"Error in /get_chunk: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/chat', methods=['POST'])
 def chat():
     try:
