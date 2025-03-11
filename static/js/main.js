@@ -18,29 +18,79 @@ document.addEventListener('DOMContentLoaded', function() {
         "junior in college", "college graduate", "master's student", "PhD"
     ];
 
-    // Handle paste events to preserve formatting
+    // Enhanced paste event handler with better formatting
     inputText.addEventListener('paste', function(e) {
         e.preventDefault();
         const text = e.clipboardData.getData('text/plain');
-        const formattedText = text
-            .replace(/\r\n/g, '\n')
-            .replace(/\n{3,}/g, '\n\n')
-            .replace(/([.!?])\s*(?=\S)/g, '$1\n');
 
+        // Enhanced text formatting
+        const formattedText = text
+            // Normalize line endings
+            .replace(/\r\n/g, '\n')
+            .replace(/\r/g, '\n')
+            // Remove excessive blank lines but preserve paragraph breaks
+            .replace(/\n{3,}/g, '\n\n')
+            // Add line breaks after sentences for readability
+            .replace(/([.!?])\s+(?=[A-Z])/g, '$1\n')
+            // Preserve indentation
+            .replace(/^[ \t]+/gm, match => match)
+            // Ensure consistent paragraph spacing
+            .split('\n\n')
+            .map(para => para.trim())
+            .filter(para => para.length > 0)
+            .join('\n\n');
+
+        // Insert the formatted text
         const start = this.selectionStart;
         const end = this.selectionEnd;
         this.value = this.value.substring(0, start) + formattedText + this.value.substring(end);
         this.selectionStart = this.selectionEnd = start + formattedText.length;
     });
 
-    // Preserve tab key functionality for indentation
+    // Improved tab handling with custom indent size
     inputText.addEventListener('keydown', function(e) {
         if (e.key === 'Tab') {
             e.preventDefault();
             const start = this.selectionStart;
             const end = this.selectionEnd;
-            this.value = this.value.substring(0, start) + '    ' + this.value.substring(end);
-            this.selectionStart = this.selectionEnd = start + 4;
+
+            if (e.shiftKey) {
+                // Handle unindent
+                const beforeSelection = this.value.substring(0, start);
+                const selectedText = this.value.substring(start, end);
+                const afterSelection = this.value.substring(end);
+
+                // Remove one level of indentation from each line
+                const unindentedText = selectedText.replace(/^    /gm, '');
+                this.value = beforeSelection + unindentedText + afterSelection;
+
+                // Adjust selection
+                this.selectionStart = start;
+                this.selectionEnd = start + unindentedText.length;
+            } else {
+                // Handle indent
+                const indentSize = 4;
+                const indent = ' '.repeat(indentSize);
+
+                if (start === end) {
+                    // No selection, just insert indent
+                    this.value = this.value.substring(0, start) + indent + this.value.substring(end);
+                    this.selectionStart = this.selectionEnd = start + indentSize;
+                } else {
+                    // Indent selected lines
+                    const beforeSelection = this.value.substring(0, start);
+                    const selectedText = this.value.substring(start, end);
+                    const afterSelection = this.value.substring(end);
+
+                    // Add indentation to each line in selection
+                    const indentedText = selectedText.replace(/^/gm, indent);
+                    this.value = beforeSelection + indentedText + afterSelection;
+
+                    // Adjust selection
+                    this.selectionStart = start;
+                    this.selectionEnd = start + indentedText.length;
+                }
+            }
         }
     });
 

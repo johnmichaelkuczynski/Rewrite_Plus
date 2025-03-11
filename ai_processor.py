@@ -6,7 +6,6 @@ from anthropic import Anthropic
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import logging
-from web_scraper import get_author_content
 
 # Initialize logging
 logging.basicConfig(level=logging.DEBUG)
@@ -23,25 +22,7 @@ if not primary_key and not backup_key:
 primary_client = Anthropic(api_key=primary_key)
 backup_client = Anthropic(api_key=backup_key) if backup_key else None
 
-def handle_rate_limit(retry_count=0, max_retries=5):
-    """Handle rate limit by implementing exponential backoff"""
-    if retry_count >= max_retries:
-        raise Exception("Service is currently busy. Please try again in a few moments.")
-
-    wait_time = min(4 ** retry_count, 60)  # Cap at 60 seconds
-    logger.debug(f"Service busy. Waiting {wait_time} seconds before retry.")
-    time.sleep(wait_time)
-    return retry_count + 1
-
-def get_available_client(current_client):
-    """Switch between primary and backup clients"""
-    if current_client == primary_client and backup_client:
-        logger.debug("Switching to backup API key")
-        return backup_client
-    elif current_client == backup_client:
-        logger.debug("Switching back to primary API key")
-        return primary_client
-    return current_client
+MODEL = "claude-3-5-sonnet-20241022"  # Latest Claude model as of March 2025
 
 @lru_cache(maxsize=100)
 def process_chunk(chunk, action, sophistication, length, maintain_length=False, author_style='', retry_count=0, current_client=None):
@@ -54,60 +35,55 @@ def process_chunk(chunk, action, sophistication, length, maintain_length=False, 
             word_count = len(chunk.split())
             length = f"approximately {word_count} words"
 
-        if author_style:
-            # Get author's style content first
-            author_content = get_author_content(author_style)
-            style_content = author_content["content"]
-            style_message = author_content["message"]
-
-            # Build style analysis prompt
-            style_prompt = f"""Analyze this text which represents {author_style}'s writing style:
-
-{style_content}
-
-Now, rewrite the following text to perfectly match {author_style}'s:
-1. Sentence structure and patterns
-2. Vocabulary choices
-3. Rhetorical devices
-4. Philosophical perspective
-5. Characteristic tone and voice
-
-Text to rewrite:
-{chunk}
-
-Keep the same basic meaning but make it unmistakably recognizable as {author_style}'s writing."""
-
-            message = current_client.messages.create(
-                model=MODEL,
-                messages=[{
-                    "role": "user",
-                    "content": style_prompt
-                }],
-                max_tokens=4000
-            )
-
-            result = message.content[0].text
-            if style_message:
-                result = f"{style_message}\n\n{result}"
-            return result
-
         length_instruction = f" The output should be {length}." if length else ""
 
+        # Enhanced author style instruction with meticulous style matching
+        style_instruction = ""
+        if author_style:
+            style_instruction = f"""
+IMPORTANT: You must rewrite this text to be INDISTINGUISHABLE from {author_style}'s authentic writing. 
+Study and replicate with absolute precision:
+
+1. {author_style}'s exact vocabulary and unique word choices
+2. Their specific sentence structures and patterns
+3. Their distinctive philosophical viewpoint and way of thinking
+4. Their characteristic rhetorical devices and argumentative style
+5. Their precise tone, voice and mannerisms
+6. The way they construct and sequence their arguments
+7. Their trademark stylistic flourishes and habits
+
+The rewritten text must read as if it was a newly discovered piece of {author_style}'s original writing.
+Analyze their style meticulously before rewriting.
+
+Using these exact patterns, rewrite the following text to be unmistakably in {author_style}'s authentic voice:"""
+
+        # Construct prompt with enhanced style emphasis
         prompt = {
-            'rewrite': f"Rewrite the following text for {sophistication}{length_instruction}\n\n",
+            'rewrite': f"{'Transform the following text.' + style_instruction if author_style else 'Rewrite the following text for ' + sophistication}{length_instruction}\n\n",
             'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n",
             'expand': f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n"
         }[action]
 
         logger.debug(f"Processing chunk of size {len(chunk)} with action {action}")
 
+        # Add system message for author style
+        messages = []
+        if author_style:
+            messages.append({
+                "role": "system",
+                "content": f"You are an expert in {author_style}'s writing with deep knowledge of their complete works, philosophical perspectives, and characteristic patterns. You must maintain absolute fidelity to their authentic style."
+            })
+
+        messages.append({
+            "role": "user",
+            "content": f"{prompt}{chunk}"
+        })
+
         message = current_client.messages.create(
             model=MODEL,
-            messages=[{
-                "role": "user", 
-                "content": f"{prompt}{chunk}"
-            }],
-            max_tokens=4000
+            messages=messages,
+            max_tokens=4000,
+            temperature=0.2  # Lower temperature for more precise style matching
         )
         return message.content[0].text
 
@@ -131,6 +107,26 @@ Keep the same basic meaning but make it unmistakably recognizable as {author_sty
         if "service is currently busy" in str(e).lower():
             return "The service is experiencing high traffic. Please try again in a few moments."
         return f"Error processing text: {str(e)}"
+
+def handle_rate_limit(retry_count=0, max_retries=5):
+    """Handle rate limit by implementing exponential backoff"""
+    if retry_count >= max_retries:
+        raise Exception("Service is currently busy. Please try again in a few moments.")
+
+    wait_time = min(4 ** retry_count, 60)  # Cap at 60 seconds
+    logger.debug(f"Service busy. Waiting {wait_time} seconds before retry.")
+    time.sleep(wait_time)
+    return retry_count + 1
+
+def get_available_client(current_client):
+    """Switch between primary and backup clients"""
+    if current_client == primary_client and backup_client:
+        logger.debug("Switching to backup API key")
+        return backup_client
+    elif current_client == backup_client:
+        logger.debug("Switching back to primary API key")
+        return primary_client
+    return current_client
 
 def process_text(text, action, sophistication=None, length=None, maintain_length=False, author_style=''):
     """Process text with parallel execution and caching"""
@@ -231,3 +227,76 @@ def split_text(text, max_chunk_size=4000):
         chunks.append('\n\n'.join(current_chunk))
 
     return chunks
+
+from web_scraper import get_author_content
+def get_perplexity_style_rewrite(text, author_style):
+    """Use Perplexity API for advanced style analysis and rewriting"""
+    try:
+        if not perplexity_key:
+            raise ValueError("Perplexity API key not found")
+
+        # First get authentic author content for style analysis
+        author_content = get_author_content(author_style)
+        style_content = author_content["content"]
+        style_message = author_content["message"]
+
+        # Construct a detailed prompt for Perplexity
+        messages = [
+            {
+                "role": "system",
+                "content": f"You are an expert in {author_style}'s writing style, with deep knowledge of their work, philosophical perspectives, and characteristic writing patterns."
+            },
+            {
+                "role": "user",
+                "content": f"""First, analyze this authentic sample of {author_style}'s writing:
+
+{style_content}
+
+Now, rewrite the following text to perfectly match {author_style}'s unique style. The rewrite must be UNMISTAKABLY in their voice, matching:
+1. Their exact sentence structures and patterns
+2. Their specific vocabulary and word choices
+3. Their signature rhetorical devices
+4. Their philosophical worldview and perspective
+5. Their characteristic tone and argumentative approach
+
+Text to rewrite:
+{text}
+
+Make it read as if it was a newly discovered piece of {author_style}'s writing."""
+            }
+        ]
+
+        response = requests.post(
+            "https://api.perplexity.ai/chat/completions",
+            headers={
+                "Authorization": f"Bearer {perplexity_key}",
+                "Content-Type": "application/json"
+            },
+            json={
+                "model": "llama-3.1-sonar-small-128k-online",
+                "messages": messages,
+                "temperature": 0.3  # Lower temperature for more focused style matching
+            }
+        )
+
+        if response.status_code != 200:
+            raise Exception(f"Perplexity API error: {response.status_code}")
+
+        data = response.json()
+        if not data.get('choices') or not data['choices'][0].get('message'):
+            raise Exception("Invalid response format from Perplexity API")
+
+        result = data['choices'][0]['message']['content']
+
+        if style_message:
+            result = f"{style_message}\n\n{result}"
+
+        return result
+
+    except Exception as e:
+        logger.error(f"Error in Perplexity style rewrite: {str(e)}")
+        # Fall back to Anthropic if Perplexity fails
+        return None
+
+import requests
+perplexity_key = os.environ.get('PERPLEXITY_API_KEY')
