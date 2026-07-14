@@ -10,6 +10,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const sophisticationInput = document.getElementById('sophisticationInput');
     const sophisticationSlider = document.getElementById('sophisticationSlider');
     const outputLength = document.getElementById('outputLength');
+    const providerSelect = document.getElementById('providerSelect');
+
+    function getProvider() {
+        return providerSelect ? providerSelect.value : 'anthropic';
+    }
 
     // Define sophistication levels globally
     const sophisticationLevels = [
@@ -374,7 +379,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     action: action,
                     sophistication: sophisticationLevel,
                     length: length,
-                    author_style: authorStyle
+                    author_style: authorStyle,
+                    provider: getProvider()
                 })
             });
 
@@ -414,7 +420,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 },
                 body: JSON.stringify({
                     message: message,
-                    context: inputText.value
+                    context: inputText.value,
+                    provider: getProvider()
                 })
             });
 
@@ -544,7 +551,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     action: 'rewrite',
                     sophistication: sophisticationLevel,
                     length: `approximately ${inputLength} words`,
-                    maintain_length: true
+                    maintain_length: true,
+                    provider: getProvider()
                 })
             });
 
@@ -593,8 +601,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         chunk_number: currentChunkNumber,
                         action: 'rewrite',
                         author_style: authorStyle,
-                        sophistication: '',  // Empty since we're using author style
-                        length: ''  // Keep original length
+                        sophistication: '',
+                        length: '',
+                        provider: getProvider()
                     })
                 })
                 .then(response => response.json())
@@ -627,7 +636,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         action: 'rewrite',
                         author_style: authorStyle,
                         sophistication: '',
-                        length: ''
+                        length: '',
+                        provider: getProvider()
                     })
                 })
                 .then(response => response.json())

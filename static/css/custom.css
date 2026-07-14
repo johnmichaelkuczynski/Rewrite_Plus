@@ -88,8 +88,9 @@
 .controls-section {
     position: fixed;
     right: 2rem;
-    top: 50%;
-    transform: translateY(-50%);
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
     background-color: var(--bs-dark);
     border-radius: 0.25rem;
     padding: 1rem;
@@ -98,7 +99,7 @@
     gap: 0.5rem;
     z-index: 100;
     box-shadow: 0 0 1rem rgba(0,0,0,0.2);
-    width: 200px;
+    width: 210px;
 }
 
 .controls-section .btn {

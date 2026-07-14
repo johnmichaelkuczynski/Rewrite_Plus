@@ -3,7 +3,7 @@ import logging
 from flask import Flask, render_template, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
-from ai_processor import process_text, chat_with_ai, split_text #Import split_text here
+from ai_processor import process_text, chat_with_ai, split_text, get_available_providers
 from werkzeug.utils import secure_filename
 import PyPDF2
 from docx import Document
@@ -44,7 +44,8 @@ with app.app_context():
 
 @app.route('/')
 def index():
-    return render_template('index.html')
+    providers = get_available_providers()
+    return render_template('index.html', providers=providers)
 
 def clean_text(text):
     """Clean up text from encoding artifacts and normalize characters"""
@@ -182,8 +183,9 @@ def process():
         length = data.get('length', '')
         maintain_length = data.get('maintain_length', False)
         author_style = data.get('author_style', '')
+        provider = data.get('provider', None)
 
-        logger.debug(f"Processing text with action: {action}, author_style: {author_style}")
+        logger.debug(f"Processing text with action: {action}, author_style: {author_style}, provider: {provider}")
 
         result = process_text(
             text=text,
@@ -191,7 +193,8 @@ def process():
             sophistication=sophistication,
             length=length,
             maintain_length=maintain_length,
-            author_style=author_style
+            author_style=author_style,
+            provider=provider
         )
 
         return jsonify({'result': result})
@@ -212,6 +215,7 @@ def process_chunk_route():
         sophistication = data.get('sophistication', '')
         length = data.get('length', '')
         author_style = data.get('author_style', '')
+        provider = data.get('provider', None)
 
         # Get document and chunk
         document = models.TextEntry.query.get(document_id)
@@ -231,7 +235,8 @@ def process_chunk_route():
             action=action,
             sophistication=sophistication,
             length=length,
-            author_style=author_style
+            author_style=author_style,
+            provider=provider
         )
 
         # Update chunk
@@ -289,8 +294,9 @@ def chat():
 
         message = data['message']
         context = data.get('context', '')
+        provider = data.get('provider', None)
 
-        response = chat_with_ai(message, context)
+        response = chat_with_ai(message, context, provider=provider)
 
         # Save chat message to database
         chat_message = models.ChatMessage(

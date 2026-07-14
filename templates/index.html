@@ -81,6 +81,20 @@
         <!-- Controls -->
         <div class="controls-section">
             <!-- Navigation will be inserted here by JavaScript -->
+
+            <!-- LLM Provider Selector -->
+            <div class="provider-control mb-3">
+                <label for="providerSelect" class="form-label">AI Provider:</label>
+                <select class="form-select" id="providerSelect">
+                    {% for pid, plabel in providers %}
+                    <option value="{{ pid }}" {% if pid == 'anthropic' %}selected{% endif %}>{{ plabel }}</option>
+                    {% endfor %}
+                    {% if not providers %}
+                    <option value="anthropic">Anthropic (Claude) — key missing</option>
+                    {% endif %}
+                </select>
+            </div>
+
             <div class="level-control mb-3">
                 <label for="authorStyle" class="form-label">Author Style:</label>
                 <div class="input-group">

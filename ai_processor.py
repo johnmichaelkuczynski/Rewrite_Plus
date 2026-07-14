@@ -1,207 +1,238 @@
 import os
-import sys
 import time
+import logging
 import anthropic
 from anthropic import Anthropic
-from concurrent.futures import ThreadPoolExecutor
-from functools import lru_cache
-import logging
+from openai import OpenAI
 
-# Initialize logging
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
-# Initialize API clients
-primary_key = os.environ.get('ANTHROPIC_API_KEY')
-backup_key = os.environ.get('BACKUP_ANTHROPIC_API_KEY')
+# ── Provider configuration ─────────────────────────────────────────────────
+PROVIDERS = {
+    'anthropic': {
+        'label': 'Anthropic (Claude)',
+        'key_env': 'ANTHROPIC_API_KEY',
+        'model': 'claude-3-5-sonnet-20241022',
+    },
+    'openai': {
+        'label': 'OpenAI (GPT-4o)',
+        'key_env': 'OPENAI_API_KEY',
+        'model': 'gpt-4o',
+    },
+    'deepseek': {
+        'label': 'DeepSeek',
+        'key_env': 'DEEPSEEK_API_KEY',
+        'model': 'deepseek-chat',
+        'base_url': 'https://api.deepseek.com',
+    },
+    'grok': {
+        'label': 'Grok (xAI)',
+        'key_env': 'XAI_API_KEY',
+        'model': 'grok-3-latest',
+        'base_url': 'https://api.x.ai/v1',
+    },
+    'venice': {
+        'label': 'Venice AI',
+        'key_env': 'VENICE_API_KEY',
+        'model': 'llama-3.3-70b',
+        'base_url': 'https://api.venice.ai/api/v1',
+    },
+}
 
-if not primary_key and not backup_key:
-    print('Warning: No Anthropic API keys available')
-    primary_key = backup_key = "dummy-key-for-development"
+DEFAULT_PROVIDER = 'anthropic'
 
-primary_client = Anthropic(api_key=primary_key)
-backup_client = Anthropic(api_key=backup_key) if backup_key else None
+# Fallback order when the chosen provider fails
+FALLBACK_ORDER = ['anthropic', 'openai', 'deepseek', 'grok', 'venice']
 
-MODEL = "claude-3-5-sonnet-20241022"  # Latest Claude model as of March 2025
 
-@lru_cache(maxsize=100)
-def process_chunk(chunk, action, sophistication, length, maintain_length=False, author_style='', retry_count=0, current_client=None):
-    """Process a single chunk of text with caching and client failover"""
-    try:
-        if current_client is None:
-            current_client = primary_client
+def _get_available_providers():
+    """Return list of provider ids that have a key configured."""
+    available = []
+    for pid, cfg in PROVIDERS.items():
+        if os.environ.get(cfg['key_env']):
+            available.append(pid)
+    return available
 
-        if maintain_length:
-            word_count = len(chunk.split())
-            length = f"approximately {word_count} words"
 
-        length_instruction = f" The output should be {length}." if length else ""
+def _call_provider(provider_id, system_prompt, user_prompt, max_tokens=4000, temperature=None):
+    """
+    Call a single provider and return the response text.
+    Raises an exception on any failure so the caller can try the next provider.
+    """
+    cfg = PROVIDERS[provider_id]
+    api_key = os.environ.get(cfg['key_env'])
+    if not api_key:
+        raise ValueError(f"No API key for provider '{provider_id}'")
 
-        # Author style matching - the core feature that must work perfectly
-        if author_style:
-            system_prompt = f"You are an expert in {author_style}'s writing style with comprehensive knowledge of their work. Your task is to rewrite text to perfectly match their authentic voice."
-            user_prompt = f"""Rewrite this text to perfectly match {author_style}'s writing style. Your rewrite should be so accurate that it would be indistinguishable from {author_style}'s actual writing.
+    logger.debug(f"Calling provider: {provider_id} ({cfg['model']})")
 
-Before rewriting, deeply analyze:
-1. {author_style}'s exact vocabulary choices and linguistic patterns
-2. Their unique sentence structures and rhythms
-3. Their philosophical viewpoint and way of thinking
-4. Their signature rhetorical devices and argumentative style
-5. Their characteristic tone and mannerisms
-
-Text to rewrite:
-{chunk}"""
-
-            message = current_client.messages.create(
-                model=MODEL,
-                system=system_prompt,  # System prompt as top-level parameter
-                messages=[{
-                    "role": "user",
-                    "content": user_prompt
-                }],
-                max_tokens=4000,
-                temperature=0.2  # Lower temperature for more precise style matching
-            )
-            return message.content[0].text
-
-        # Non-author style processing
-        prompt = {
-            'rewrite': f"Rewrite the following text for {sophistication}{length_instruction}\n\n",
-            'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n",
-            'expand': f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n"
-        }[action]
-
-        logger.debug(f"Processing chunk of size {len(chunk)} with action {action}")
-
-        message = current_client.messages.create(
-            model=MODEL,
-            messages=[{
-                "role": "user", 
-                "content": f"{prompt}{chunk}"
-            }],
-            max_tokens=4000
+    if provider_id == 'anthropic':
+        client = Anthropic(api_key=api_key)
+        kwargs = dict(
+            model=cfg['model'],
+            max_tokens=max_tokens,
+            messages=[{"role": "user", "content": user_prompt}],
         )
-        return message.content[0].text
+        if system_prompt:
+            kwargs['system'] = system_prompt
+        if temperature is not None:
+            kwargs['temperature'] = temperature
+        response = client.messages.create(**kwargs)
+        return response.content[0].text
 
-    except (anthropic.RateLimitError, anthropic.APIStatusError) as e:
-        if isinstance(e, anthropic.APIStatusError) and e.status_code != 529:
-            raise
+    else:
+        # All other providers use the OpenAI-compatible interface
+        client_kwargs = {"api_key": api_key}
+        if 'base_url' in cfg:
+            client_kwargs['base_url'] = cfg['base_url']
+        client = OpenAI(**client_kwargs)
 
-        logger.warning(f"API error with current client: {str(e)}")
-        next_client = get_available_client(current_client)
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": user_prompt})
 
-        if next_client != current_client:
-            # Try with backup client immediately
-            return process_chunk(chunk, action, sophistication, length, maintain_length, author_style, retry_count, next_client)
+        kwargs = dict(
+            model=cfg['model'],
+            messages=messages,
+            max_tokens=max_tokens,
+        )
+        if temperature is not None:
+            kwargs['temperature'] = temperature
+        response = client.chat.completions.create(**kwargs)
+        return response.choices[0].message.content
 
-        # If no backup available or already using backup, implement backoff
-        retry_count = handle_rate_limit(retry_count)
-        return process_chunk(chunk, action, sophistication, length, maintain_length, author_style, retry_count, current_client)
 
-    except Exception as e:
-        logger.error(f"Error processing chunk: {str(e)}")
-        if "service is currently busy" in str(e).lower():
-            return "The service is experiencing high traffic. Please try again in a few moments."
-        return f"Error processing text: {str(e)}"
+def _call_with_fallback(system_prompt, user_prompt, preferred_provider=None,
+                         max_tokens=4000, temperature=None):
+    """
+    Try preferred_provider first, then fall back through FALLBACK_ORDER.
+    Returns (response_text, provider_used).
+    """
+    preferred = preferred_provider or DEFAULT_PROVIDER
+    available = _get_available_providers()
 
-def handle_rate_limit(retry_count=0, max_retries=5):
-    """Handle rate limit by implementing exponential backoff"""
-    if retry_count >= max_retries:
-        raise Exception("Service is currently busy. Please try again in a few moments.")
+    # Build the order to try: preferred first, then the rest
+    order = [preferred] + [p for p in FALLBACK_ORDER if p != preferred]
+    # Only try providers that have keys
+    order = [p for p in order if p in available]
 
-    wait_time = min(4 ** retry_count, 60)  # Cap at 60 seconds
-    logger.debug(f"Service busy. Waiting {wait_time} seconds before retry.")
-    time.sleep(wait_time)
-    return retry_count + 1
+    if not order:
+        return "Error: No LLM API keys are configured. Please add at least one API key.", None
 
-def get_available_client(current_client):
-    """Switch between primary and backup clients"""
-    if current_client == primary_client and backup_client:
-        logger.debug("Switching to backup API key")
-        return backup_client
-    elif current_client == backup_client:
-        logger.debug("Switching back to primary API key")
-        return primary_client
-    return current_client
+    last_error = None
+    for provider_id in order:
+        try:
+            text = _call_provider(provider_id, system_prompt, user_prompt,
+                                   max_tokens=max_tokens, temperature=temperature)
+            if provider_id != preferred:
+                logger.info(f"Fell back to provider '{provider_id}' after '{preferred}' failed.")
+            return text, provider_id
+        except Exception as e:
+            last_error = e
+            logger.warning(f"Provider '{provider_id}' failed: {e}")
 
-def process_text(text, action, sophistication=None, length=None, maintain_length=False, author_style=''):
-    """Process text with parallel execution and caching"""
+    return f"Error: All providers failed. Last error: {last_error}", None
+
+
+# ── Public API ──────────────────────────────────────────────────────────────
+
+def process_text(text, action, sophistication=None, length=None,
+                 maintain_length=False, author_style='', provider=None):
+    """Process text using the specified provider with automatic fallback."""
     if not sophistication and not author_style:
         sophistication = "a high school graduate"
 
     try:
         if action == 'summarize':
-            # For summarization, process the entire text at once
-            return process_chunk(text, action, sophistication, length, maintain_length, author_style)
+            return _do_process(text, action, sophistication, length,
+                               maintain_length, author_style, provider)
         else:
-            # For rewrite and expand, process in parallel chunks if necessary
             chunks = split_text(text)
             if len(chunks) == 1:
-                return process_chunk(chunks[0], action, sophistication, length, maintain_length, author_style)
-
-            # Process chunks in parallel with reduced concurrency
-            with ThreadPoolExecutor(max_workers=2) as executor:
-                futures = [
-                    executor.submit(process_chunk, chunk, action, sophistication, length, maintain_length, author_style)
-                    for chunk in chunks
-                ]
-                results = [future.result() for future in futures]
-
+                return _do_process(chunks[0], action, sophistication, length,
+                                   maintain_length, author_style, provider)
+            results = [
+                _do_process(chunk, action, sophistication, length,
+                            maintain_length, author_style, provider)
+                for chunk in chunks
+            ]
             return '\n\n'.join(results)
     except Exception as e:
-        logger.error(f"Error in process_text: {str(e)}")
-        if "service is currently busy" in str(e).lower():
-            return "The service is experiencing high traffic. Please try again in a few moments."
-        return f"Error processing text: {str(e)}"
+        logger.error(f"Error in process_text: {e}")
+        return f"Error processing text: {e}"
 
-@lru_cache(maxsize=50)
-def chat_with_ai(message, context, retry_count=0, current_client=None):
-    """Chat with AI with caching and client failover"""
-    try:
-        if current_client is None:
-            current_client = primary_client
 
-        # Limit context size to reduce token usage
-        max_context_length = 1000
-        if context and len(context) > max_context_length:
-            context = context[:max_context_length] + "... (truncated for length)"
+def _do_process(chunk, action, sophistication, length, maintain_length,
+                author_style, provider):
+    if maintain_length:
+        word_count = len(chunk.split())
+        length = f"approximately {word_count} words"
 
-        response = current_client.messages.create(
-            model=MODEL,
-            messages=[
-                {"role": "user", "content": f"Context: {context}\n\nQuestion: {message}"}
-            ],
-            max_tokens=1000
+    length_instruction = f" The output should be {length}." if length else ""
+
+    if author_style:
+        system_prompt = (
+            f"You are an expert in {author_style}'s writing style with comprehensive "
+            f"knowledge of their work. Your task is to rewrite text to perfectly match "
+            f"their authentic voice."
         )
-        return response.content[0].text
+        user_prompt = (
+            f"Rewrite this text to perfectly match {author_style}'s writing style. "
+            f"Your rewrite should be so accurate that it would be indistinguishable "
+            f"from {author_style}'s actual writing.\n\n"
+            f"Before rewriting, deeply analyze:\n"
+            f"1. {author_style}'s exact vocabulary choices and linguistic patterns\n"
+            f"2. Their unique sentence structures and rhythms\n"
+            f"3. Their philosophical viewpoint and way of thinking\n"
+            f"4. Their signature rhetorical devices and argumentative style\n"
+            f"5. Their characteristic tone and mannerisms\n\n"
+            f"Text to rewrite:\n{chunk}"
+        )
+        result, _ = _call_with_fallback(system_prompt, user_prompt,
+                                         preferred_provider=provider,
+                                         temperature=0.2)
+        return result
 
-    except (anthropic.RateLimitError, anthropic.APIStatusError) as e:
-        if isinstance(e, anthropic.APIStatusError) and e.status_code != 529:
-            raise
+    prompts = {
+        'rewrite':  f"Rewrite the following text for {sophistication}{length_instruction}:\n\n{chunk}",
+        'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n{chunk}",
+        'expand':   f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n{chunk}",
+    }
+    user_prompt = prompts.get(action, prompts['rewrite'])
+    result, _ = _call_with_fallback(None, user_prompt, preferred_provider=provider)
+    return result
 
-        logger.warning(f"API error in chat with current client: {str(e)}")
-        next_client = get_available_client(current_client)
 
-        if next_client != current_client:
-            # Try with backup client immediately
-            return chat_with_ai(message, context, retry_count, next_client)
+def chat_with_ai(message, context, provider=None):
+    """Chat with AI using the specified provider with automatic fallback."""
+    try:
+        max_context = 1000
+        if context and len(context) > max_context:
+            context = context[:max_context] + "... (truncated for length)"
 
-        # If no backup available or already using backup, implement backoff
-        retry_count = handle_rate_limit(retry_count)
-        return chat_with_ai(message, context, retry_count, current_client)
-
+        user_prompt = f"Context: {context}\n\nQuestion: {message}" if context else message
+        result, _ = _call_with_fallback(None, user_prompt,
+                                         preferred_provider=provider,
+                                         max_tokens=1000)
+        return result
     except Exception as e:
-        logger.error(f"Error in chat_with_ai: {str(e)}")
-        if "service is currently busy" in str(e).lower():
-            return "The service is experiencing high traffic. Please try again in a few moments."
-        return f"Error in chat: {str(e)}"
+        logger.error(f"Error in chat_with_ai: {e}")
+        return f"Error in chat: {e}"
+
+
+def get_available_providers():
+    """Return list of (id, label) for providers that have API keys."""
+    available = _get_available_providers()
+    return [(pid, PROVIDERS[pid]['label']) for pid in FALLBACK_ORDER if pid in available]
+
 
 def split_text(text, max_chunk_size=4000):
-    """Split text into chunks while preserving paragraph structure"""
+    """Split text into chunks while preserving paragraph structure."""
     if len(text) <= max_chunk_size:
         return [text]
 
-    # Split text into paragraphs
     paragraphs = text.split('\n\n')
     chunks = []
     current_chunk = []
@@ -209,7 +240,6 @@ def split_text(text, max_chunk_size=4000):
 
     for paragraph in paragraphs:
         paragraph_size = len(paragraph)
-        # If adding this paragraph would exceed max size and we have content, create a new chunk
         if current_size + paragraph_size > max_chunk_size and current_chunk:
             chunks.append('\n\n'.join(current_chunk))
             current_chunk = [paragraph]
@@ -218,7 +248,6 @@ def split_text(text, max_chunk_size=4000):
             current_chunk.append(paragraph)
             current_size += paragraph_size
 
-    # Add the last chunk if there's anything left
     if current_chunk:
         chunks.append('\n\n'.join(current_chunk))
 
