@@ -219,6 +219,26 @@ document.addEventListener('DOMContentLoaded', function() {
         handleFileUpload(file);
     });
 
+    // Allow dragging images (and other supported files) directly into the input text area
+    inputText.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        inputText.classList.add('dragover');
+    });
+
+    inputText.addEventListener('dragleave', () => {
+        inputText.classList.remove('dragover');
+    });
+
+    inputText.addEventListener('drop', (e) => {
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            e.preventDefault();
+            inputText.classList.remove('dragover');
+            handleFileUpload(e.dataTransfer.files[0]);
+        } else {
+            inputText.classList.remove('dragover');
+        }
+    });
+
     fileInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
         handleFileUpload(file);
