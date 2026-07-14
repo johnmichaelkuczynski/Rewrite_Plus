@@ -104,6 +104,93 @@ def _call_provider(provider_id, system_prompt, user_prompt, max_tokens=4000, tem
         return response.choices[0].message.content
 
 
+def _stream_provider(provider_id, system_prompt, user_prompt, max_tokens=4000, temperature=None):
+    """
+    Stream text pieces from a single provider (generator).
+    Raises an exception on failure before/while streaming.
+    """
+    cfg = PROVIDERS[provider_id]
+    api_key = os.environ.get(cfg['key_env'])
+    if not api_key:
+        raise ValueError(f"No API key for provider '{provider_id}'")
+
+    logger.debug(f"Streaming from provider: {provider_id} ({cfg['model']})")
+
+    if provider_id == 'anthropic':
+        client = Anthropic(api_key=api_key)
+        kwargs = dict(
+            model=cfg['model'],
+            max_tokens=max_tokens,
+            messages=[{"role": "user", "content": user_prompt}],
+        )
+        if system_prompt:
+            kwargs['system'] = system_prompt
+        if temperature is not None:
+            kwargs['temperature'] = temperature
+        with client.messages.stream(**kwargs) as stream:
+            for piece in stream.text_stream:
+                yield piece
+    else:
+        client_kwargs = {"api_key": api_key}
+        if 'base_url' in cfg:
+            client_kwargs['base_url'] = cfg['base_url']
+        client = OpenAI(**client_kwargs)
+
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": user_prompt})
+
+        kwargs = dict(
+            model=cfg['model'],
+            messages=messages,
+            max_tokens=max_tokens,
+            stream=True,
+        )
+        if temperature is not None:
+            kwargs['temperature'] = temperature
+        for chunk in client.chat.completions.create(**kwargs):
+            if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content
+
+
+def _stream_with_fallback(system_prompt, user_prompt, preferred_provider=None,
+                          max_tokens=4000, temperature=None):
+    """
+    Generator: try preferred provider first, falling back to others if a
+    provider fails before producing any output. If a provider fails mid-stream,
+    surface an error notice (we can't un-send partial text).
+    """
+    preferred = preferred_provider or DEFAULT_PROVIDER
+    available = _get_available_providers()
+    order = [preferred] + [p for p in FALLBACK_ORDER if p != preferred]
+    order = [p for p in order if p in available]
+
+    if not order:
+        yield "Error: No LLM API keys are configured. Please add at least one API key."
+        return
+
+    last_error = None
+    for provider_id in order:
+        produced = False
+        try:
+            for piece in _stream_provider(provider_id, system_prompt, user_prompt,
+                                          max_tokens=max_tokens, temperature=temperature):
+                produced = True
+                yield piece
+            if provider_id != preferred:
+                logger.info(f"Fell back to provider '{provider_id}' after '{preferred}' failed.")
+            return
+        except Exception as e:
+            last_error = e
+            logger.warning(f"Provider '{provider_id}' failed during streaming: {e}")
+            if produced:
+                yield f"\n\n[Error: the AI provider was interrupted mid-response: {e}]"
+                return
+
+    yield f"Error: All providers failed. Last error: {last_error}"
+
+
 def _call_with_fallback(system_prompt, user_prompt, preferred_provider=None,
                          max_tokens=4000, temperature=None):
     """
@@ -164,8 +251,36 @@ def process_text(text, action, sophistication=None, length=None,
         return f"Error processing text: {e}"
 
 
-def _do_process(chunk, action, sophistication, length, maintain_length,
-                author_style, provider):
+def process_text_stream(text, action, sophistication=None, length=None,
+                        maintain_length=False, author_style='', provider=None):
+    """Generator version of process_text: yields text pieces as they arrive."""
+    if not sophistication and not author_style:
+        sophistication = "a high school graduate"
+
+    try:
+        if action == 'summarize':
+            chunks = [text]
+        else:
+            chunks = split_text(text)
+
+        first = True
+        for chunk in chunks:
+            if not first:
+                yield '\n\n'
+            first = False
+            system_prompt, user_prompt, temperature = _build_prompts(
+                chunk, action, sophistication, length, maintain_length, author_style)
+            for piece in _stream_with_fallback(system_prompt, user_prompt,
+                                               preferred_provider=provider,
+                                               temperature=temperature):
+                yield piece
+    except Exception as e:
+        logger.error(f"Error in process_text_stream: {e}")
+        yield f"Error processing text: {e}"
+
+
+def _build_prompts(chunk, action, sophistication, length, maintain_length, author_style):
+    """Return (system_prompt, user_prompt, temperature) for a chunk."""
     if maintain_length:
         word_count = len(chunk.split())
         length = f"approximately {word_count} words"
@@ -190,18 +305,23 @@ def _do_process(chunk, action, sophistication, length, maintain_length,
             f"5. Their characteristic tone and mannerisms\n\n"
             f"Text to rewrite:\n{chunk}"
         )
-        result, _ = _call_with_fallback(system_prompt, user_prompt,
-                                         preferred_provider=provider,
-                                         temperature=0.2)
-        return result
+        return system_prompt, user_prompt, 0.2
 
     prompts = {
         'rewrite':  f"Rewrite the following text for {sophistication}{length_instruction}:\n\n{chunk}",
         'summarize': f"Summarize the following text for {sophistication}{length_instruction}:\n\n{chunk}",
         'expand':   f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n{chunk}",
     }
-    user_prompt = prompts.get(action, prompts['rewrite'])
-    result, _ = _call_with_fallback(None, user_prompt, preferred_provider=provider)
+    return None, prompts.get(action, prompts['rewrite']), None
+
+
+def _do_process(chunk, action, sophistication, length, maintain_length,
+                author_style, provider):
+    system_prompt, user_prompt, temperature = _build_prompts(
+        chunk, action, sophistication, length, maintain_length, author_style)
+    result, _ = _call_with_fallback(system_prompt, user_prompt,
+                                     preferred_provider=provider,
+                                     temperature=temperature)
     return result
 
 

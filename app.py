@@ -1,9 +1,9 @@
 import os
 import logging
-from flask import Flask, render_template, request, jsonify, session
+from flask import Flask, render_template, request, jsonify, session, Response, stream_with_context
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
-from ai_processor import process_text, chat_with_ai, split_text, get_available_providers
+from ai_processor import process_text, process_text_stream, chat_with_ai, split_text, get_available_providers
 from werkzeug.utils import secure_filename
 import PyPDF2
 from docx import Document
@@ -200,6 +200,22 @@ def process():
 
         logger.debug(f"Processing text with action: {action}, author_style: {author_style}, provider: {provider}")
 
+        if data.get('stream'):
+            gen = process_text_stream(
+                text=text,
+                action=action,
+                sophistication=sophistication,
+                length=length,
+                maintain_length=maintain_length,
+                author_style=author_style,
+                provider=provider
+            )
+            return Response(
+                stream_with_context(gen),
+                mimetype='text/plain; charset=utf-8',
+                headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-cache'}
+            )
+
         result = process_text(
             text=text,
             action=action,
@@ -241,6 +257,38 @@ def process_chunk_route():
         ).first()
         if not chunk:
             return jsonify({'error': 'Chunk not found'}), 404
+
+        if data.get('stream'):
+            chunk_id = chunk.id
+
+            def generate():
+                collected = []
+                for piece in process_text_stream(
+                    text=chunk.original_chunk,
+                    action=action,
+                    sophistication=sophistication,
+                    length=length,
+                    author_style=author_style,
+                    provider=provider
+                ):
+                    collected.append(piece)
+                    yield piece
+                # Save the full result once streaming finishes
+                try:
+                    saved_chunk = models.DocumentChunk.query.get(chunk_id)
+                    if saved_chunk:
+                        saved_chunk.processed_chunk = ''.join(collected)
+                        saved_chunk.is_processed = True
+                        db.session.commit()
+                except Exception as save_err:
+                    logger.error(f"Failed to save streamed chunk: {save_err}")
+                    db.session.rollback()
+
+            return Response(
+                stream_with_context(generate()),
+                mimetype='text/plain; charset=utf-8',
+                headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-cache'}
+            )
 
         # Process the chunk
         processed_text = process_text(

@@ -16,6 +16,36 @@ document.addEventListener('DOMContentLoaded', function() {
         return providerSelect ? providerSelect.value : 'anthropic';
     }
 
+    // Stream a processing request and write pieces into the output box as they arrive
+    async function streamToOutput(url, payload) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...payload, stream: true })
+        });
+
+        const contentType = response.headers.get('Content-Type') || '';
+        if (!response.ok || contentType.includes('application/json')) {
+            let errMsg = 'An error occurred. Please try again later.';
+            try {
+                const data = await response.json();
+                if (data.error) errMsg = data.error;
+            } catch (e) { /* ignore */ }
+            throw new Error(errMsg);
+        }
+
+        outputText.value = '';
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            outputText.value += decoder.decode(value, { stream: true });
+            outputText.scrollTop = outputText.scrollHeight;
+        }
+        outputText.value += decoder.decode();
+    }
+
     // Logout handling
     const logoutBtn = document.getElementById('logoutBtn');
     if (logoutBtn) {
@@ -396,12 +426,8 @@ document.addEventListener('DOMContentLoaded', function() {
             const sophisticationLevel = sophisticationInput.value || sophisticationLevels[sophisticationSlider.value - 1];
             const length = outputLength.value;
 
-            const response = await fetch('/process_chunk', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
+            if (currentDocumentId && currentChunkNumber) {
+                await streamToOutput('/process_chunk', {
                     document_id: currentDocumentId,
                     chunk_number: currentChunkNumber,
                     action: action,
@@ -409,22 +435,19 @@ document.addEventListener('DOMContentLoaded', function() {
                     length: length,
                     author_style: authorStyle,
                     provider: getProvider()
-                })
-            });
-
-            const data = await response.json();
-            if (data.error) {
-                showError(data.error);
-                return;
+                });
+            } else {
+                await streamToOutput('/process', {
+                    text: inputText.value,
+                    action: action,
+                    sophistication: sophisticationLevel,
+                    length: length,
+                    author_style: authorStyle,
+                    provider: getProvider()
+                });
             }
-
-            if (data.cached) {
-                showCacheMessage();
-            }
-
-            outputText.value = data.chunk.processed_chunk;
         } catch (error) {
-            showError('An error occurred. Please try again later.');
+            showError(error.message || 'An error occurred. Please try again later.');
             console.error('Processing error:', error);
         } finally {
             loadingSpinner.style.display = 'none';
@@ -569,35 +592,21 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             loadingSpinner.style.display = 'block';
 
-            const response = await fetch('/process', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    text: inputText.value,
-                    action: 'rewrite',
-                    sophistication: sophisticationLevel,
-                    length: `approximately ${inputLength} words`,
-                    maintain_length: true,
-                    provider: getProvider()
-                })
+            await streamToOutput('/process', {
+                text: inputText.value,
+                action: 'rewrite',
+                sophistication: sophisticationLevel,
+                length: `approximately ${inputLength} words`,
+                maintain_length: true,
+                provider: getProvider()
             });
-
-            const data = await response.json();
-
-            if (data.error) {
-                if (data.error.includes('rate limit') || data.error.includes('Rate limit')) {
-                    showError('The system is currently busy. Please wait a moment before trying again.');
-                } else {
-                    showError(data.error);
-                }
-                return;
-            }
-
-            outputText.value = data.result;
         } catch (error) {
-            showError('An error occurred while processing the text. Please try again later.');
+            const msg = error.message || '';
+            if (msg.includes('rate limit') || msg.includes('Rate limit')) {
+                showError('The system is currently busy. Please wait a moment before trying again.');
+            } else {
+                showError(msg || 'An error occurred while processing the text. Please try again later.');
+            }
         } finally {
             loadingSpinner.style.display = 'none';
         }
@@ -618,75 +627,33 @@ document.addEventListener('DOMContentLoaded', function() {
             loadingSpinner.style.display = 'block';
 
             // If we have an active document, use process_chunk
-            if (currentDocumentId && currentChunkNumber) {
-                fetch('/process_chunk', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        document_id: currentDocumentId,
-                        chunk_number: currentChunkNumber,
-                        action: 'rewrite',
-                        author_style: authorStyle,
-                        sophistication: '',
-                        length: '',
-                        provider: getProvider()
-                    })
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.error) {
-                        showError(data.error);
-                        return;
-                    }
-                    if (data.cached) {
-                        showCacheMessage();
-                    }
-                    outputText.value = data.chunk.processed_chunk;
-                })
+            const isChunk = currentDocumentId && currentChunkNumber;
+            const url = isChunk ? '/process_chunk' : '/process';
+            const payload = isChunk ? {
+                document_id: currentDocumentId,
+                chunk_number: currentChunkNumber,
+                action: 'rewrite',
+                author_style: authorStyle,
+                sophistication: '',
+                length: '',
+                provider: getProvider()
+            } : {
+                text: inputText.value,
+                action: 'rewrite',
+                author_style: authorStyle,
+                sophistication: '',
+                length: '',
+                provider: getProvider()
+            };
+
+            streamToOutput(url, payload)
                 .catch(error => {
-                    showError('An error occurred while processing the text. Please try again later.');
+                    showError(error.message || 'An error occurred while processing the text. Please try again later.');
                     console.error('Style rewrite error:', error);
                 })
                 .finally(() => {
                     loadingSpinner.style.display = 'none';
                 });
-            } else {
-                // Use regular process endpoint for direct text input
-                fetch('/process', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        text: inputText.value,
-                        action: 'rewrite',
-                        author_style: authorStyle,
-                        sophistication: '',
-                        length: '',
-                        provider: getProvider()
-                    })
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.error) {
-                        showError(data.error);
-                        return;
-                    }
-                    if (data.cached) {
-                        showCacheMessage();
-                    }
-                    outputText.value = data.result;
-                })
-                .catch(error => {
-                    showError('An error occurred while processing the text. Please try again later.');
-                    console.error('Style rewrite error:', error);
-                })
-                .finally(() => {
-                    loadingSpinner.style.display = 'none';
-                });
-            }
         } catch (error) {
             showError('An error occurred. Please try again later.');
             console.error('Style rewrite error:', error);
