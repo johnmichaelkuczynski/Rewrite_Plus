@@ -29,7 +29,10 @@ app.config["SESSION_COOKIE_SECURE"] = bool(
 )
 
 # Configure the database
-app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL")
+# Use the external Neon Postgres database (falls back to built-in DB if unset)
+app.config["SQLALCHEMY_DATABASE_URI"] = (
+    os.environ.get("NEON_DATABASE_URL") or os.environ.get("DATABASE_URL")
+)
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_recycle": 300,
     "pool_pre_ping": True,
