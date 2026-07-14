@@ -21,6 +21,13 @@ db = SQLAlchemy(model_class=Base)
 app = Flask(__name__)
 app.secret_key = os.environ.get("SESSION_SECRET")
 
+# Explicit secure cookie policy for auth sessions
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(
+    os.environ.get("REPLIT_DEV_DOMAIN") or os.environ.get("REPLIT_DEPLOYMENT")
+)
+
 # Configure the database
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL")
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
@@ -42,10 +49,16 @@ with app.app_context():
     import models  # noqa: F401
     db.create_all()
 
+# Register Google OAuth login (canonical auth flow port)
+from google_auth import google_auth, current_user, google_enabled
+app.register_blueprint(google_auth)
+
 @app.route('/')
 def index():
     providers = get_available_providers()
-    return render_template('index.html', providers=providers)
+    user = current_user()
+    return render_template('index.html', providers=providers,
+                           user=user, google_login_enabled=google_enabled())
 
 def clean_text(text):
     """Clean up text from encoding artifacts and normalize characters"""
