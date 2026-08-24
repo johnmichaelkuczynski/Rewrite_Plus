@@ -1,8 +1,13 @@
 import os
 import logging
-from flask import Flask, render_template, request, jsonify, Response, stream_with_context
+from datetime import datetime
+from uuid import uuid4
+from xml.sax.saxutils import escape
+from flask import Flask, render_template, request, jsonify, Response, stream_with_context, url_for, send_file
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.exc import IntegrityError
+from werkzeug.middleware.proxy_fix import ProxyFix
 from ai_processor import process_text, process_text_stream, chat_with_ai, split_text, get_available_providers
 from werkzeug.utils import secure_filename
 import PyPDF2
@@ -19,6 +24,7 @@ class Base(DeclarativeBase):
 
 db = SQLAlchemy(model_class=Base)
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
 # Configure the database
 # Use the external Neon Postgres database (falls back to built-in DB if unset)
@@ -44,10 +50,94 @@ with app.app_context():
     import models  # noqa: F401
     db.create_all()
 
+VISITOR_COOKIE_NAME = "rewrite_plus_visitor"
+VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 730  # Two years
+
+@app.before_request
+def register_unique_visitor():
+    """Count each anonymous browser once when it loads the public app."""
+    if request.path != "/" or request.method != "GET":
+        return
+
+    visitor_key = request.cookies.get(VISITOR_COOKIE_NAME)
+    needs_cookie = not visitor_key
+    if needs_cookie:
+        visitor_key = uuid4().hex
+
+    try:
+        visitor = models.Visitor.query.filter_by(visitor_key=visitor_key).first()
+        if visitor:
+            visitor.last_seen = datetime.utcnow()
+            db.session.commit()
+        else:
+            db.session.add(models.Visitor(visitor_key=visitor_key))
+            db.session.commit()
+    except IntegrityError:
+        # Another simultaneous first visit may have inserted the same key.
+        db.session.rollback()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    request._visitor_key = visitor_key
+    request._visitor_needs_cookie = needs_cookie
+
+@app.after_request
+def set_unique_visitor_cookie(response):
+    if getattr(request, "_visitor_needs_cookie", False):
+        response.set_cookie(
+            VISITOR_COOKIE_NAME,
+            request._visitor_key,
+            max_age=VISITOR_COOKIE_MAX_AGE,
+            httponly=True,
+            secure=request.is_secure or bool(os.environ.get("REPLIT_DEV_DOMAIN")),
+            samesite="Lax",
+        )
+    return response
+
 @app.route('/')
 def index():
     providers = get_available_providers()
-    return render_template('index.html', providers=providers)
+    visitor_count = models.Visitor.query.count()
+    return render_template(
+        'index.html',
+        providers=providers,
+        visitor_count=visitor_count,
+    )
+
+@app.route('/api/visitors/count')
+def visitor_count():
+    """Public count for the visible unique-visitor total."""
+    return jsonify({"unique_visitors": models.Visitor.query.count()})
+
+@app.route('/favicon.ico')
+def favicon():
+    return send_file(
+        os.path.join(app.root_path, 'generated-icon.png'),
+        mimetype='image/png',
+        max_age=86400,
+    )
+
+@app.route('/robots.txt')
+def robots():
+    sitemap_url = url_for('sitemap', _external=True)
+    return Response(
+        "User-agent: *\n"
+        "Allow: /\n"
+        f"Sitemap: {sitemap_url}\n",
+        mimetype='text/plain',
+    )
+
+@app.route('/sitemap.xml')
+def sitemap():
+    homepage_url = escape(url_for('index', _external=True))
+    return Response(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f'  <url><loc>{homepage_url}</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n'
+        '</urlset>\n',
+        mimetype='application/xml',
+    )
 
 def clean_text(text):
     """Clean up text from encoding artifacts and normalize characters"""

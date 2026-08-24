@@ -23,6 +23,12 @@ class LoginVisit(db.Model):
     email = db.Column(db.String(120))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+class Visitor(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    visitor_key = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    first_seen = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    last_seen = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
 class TextEntry(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     original_text = db.Column(db.Text, nullable=False)

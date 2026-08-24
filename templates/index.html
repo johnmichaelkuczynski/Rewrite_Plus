@@ -3,7 +3,47 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rewrite Plus</title>
+    <title>Rewrite Plus — AI Text Rewriter, Summarizer, OCR &amp; Author Style Tool</title>
+    <meta name="description" content="Rewrite Plus is an AI text rewriter, summarizer, expander, OCR, and author-style writing tool. Rewrite long documents at any reading level and process PDFs, Word files, and images.">
+    <meta name="keywords" content="AI text rewriter, text simplifier, AI summarizer, text expander, OCR text extraction, author style writing, rewrite PDF, rewrite Word document">
+    <meta name="author" content="Rewrite Plus">
+    <meta name="application-name" content="Rewrite Plus">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+    <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+    <meta name="bingbot" content="index, follow, max-snippet:-1, max-video-preview:-1">
+    {% set canonical_url = url_for('index', _external=True) %}
+    <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="icon" href="{{ url_for('favicon') }}" type="image/png">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:title" content="Rewrite Plus — AI Text Rewriter and Summarizer">
+    <meta property="og:description" content="Rewrite, summarize, expand, simplify, and extract text from documents and images with AI.">
+    <meta property="og:site_name" content="Rewrite Plus">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Rewrite Plus — AI Text Rewriter and Summarizer">
+    <meta name="twitter:description" content="An AI text transformation workshop for rewriting, summarizing, expanding, OCR, and author-style writing.">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Rewrite Plus",
+      "url": "{{ canonical_url }}",
+      "description": "AI text rewriter, summarizer, expander, OCR, and author-style writing tool for long documents.",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Any",
+      "browserRequirements": "Requires JavaScript and a modern web browser",
+      "featureList": [
+        "AI text rewriting at different education levels",
+        "Author-style rewriting",
+        "AI summarization and text expansion",
+        "OCR text extraction from images",
+        "PDF and Word document processing",
+        "Page-by-page processing for long documents",
+        "Streaming AI output",
+        "Chat with AI about document text"
+      ]
+    }
+    </script>
     <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/custom.css') }}" rel="stylesheet">
     <!-- Add Bootstrap JavaScript and its dependencies -->
@@ -15,9 +55,15 @@
         <!-- Utility bar -->
         <div class="d-flex justify-content-start align-items-center mb-2" id="utilityBar">
             <a href="mailto:zhi@zhisystems.org" class="text-muted small text-decoration-none">Contact Us</a>
+            <span class="text-muted small ms-3" aria-label="Unique visitor count">
+                Unique visitors: {{ "{:,}".format(visitor_count) }}
+            </span>
         </div>
 
         <h1 class="text-center mb-4">Rewrite Plus</h1>
+        <p class="text-center text-muted mb-4">
+            AI text rewriting, summarization, expansion, OCR, and author-style writing for documents of any length.
+        </p>
 
         <!-- Error Message -->
         <div id="errorMessage" class="alert alert-danger error-message" role="alert"></div>
