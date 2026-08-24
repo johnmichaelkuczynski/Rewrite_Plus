@@ -1,6 +1,6 @@
 import os
 import logging
-from flask import Flask, render_template, request, jsonify, session, Response, stream_with_context
+from flask import Flask, render_template, request, jsonify, Response, stream_with_context
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import DeclarativeBase
 from ai_processor import process_text, process_text_stream, chat_with_ai, split_text, get_available_providers
@@ -19,14 +19,6 @@ class Base(DeclarativeBase):
 
 db = SQLAlchemy(model_class=Base)
 app = Flask(__name__)
-app.secret_key = os.environ.get("SESSION_SECRET")
-
-# Explicit secure cookie policy for auth sessions
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = bool(
-    os.environ.get("REPLIT_DEV_DOMAIN") or os.environ.get("REPLIT_DEPLOYMENT")
-)
 
 # Configure the database
 # Use the external Neon Postgres database (falls back to built-in DB if unset)
@@ -52,16 +44,10 @@ with app.app_context():
     import models  # noqa: F401
     db.create_all()
 
-# Register Google OAuth login (canonical auth flow port)
-from google_auth import google_auth, current_user, google_enabled
-app.register_blueprint(google_auth)
-
 @app.route('/')
 def index():
     providers = get_available_providers()
-    user = current_user()
-    return render_template('index.html', providers=providers,
-                           user=user, google_login_enabled=google_enabled())
+    return render_template('index.html', providers=providers)
 
 def clean_text(text):
     """Clean up text from encoding artifacts and normalize characters"""

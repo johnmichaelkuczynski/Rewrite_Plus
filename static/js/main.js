@@ -46,34 +46,6 @@ document.addEventListener('DOMContentLoaded', function() {
         outputText.value += decoder.decode();
     }
 
-    // Logout handling
-    const logoutBtn = document.getElementById('logoutBtn');
-    if (logoutBtn) {
-        logoutBtn.addEventListener('click', async function() {
-            try {
-                await fetch('/api/auth/logout', { method: 'POST' });
-            } catch (e) {
-                console.error('Logout error:', e);
-            }
-            window.location.reload();
-        });
-    }
-
-    // Show a friendly message if Google login failed
-    if (new URLSearchParams(window.location.search).get('error') === 'auth_failed') {
-        setTimeout(() => {
-            const errorDiv = document.getElementById('errorMessage');
-            errorDiv.textContent = 'Google sign-in failed. Please try again.';
-            errorDiv.style.display = 'block';
-            errorDiv.classList.add('show');
-            setTimeout(() => {
-                errorDiv.classList.remove('show');
-                errorDiv.style.display = 'none';
-            }, 5000);
-        }, 100);
-        window.history.replaceState({}, '', '/');
-    }
-
     // Define sophistication levels globally
     const sophisticationLevels = [
         "12-year-old", "middle school", "freshman in high school",
