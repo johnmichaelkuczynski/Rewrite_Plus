@@ -54,7 +54,12 @@
     <div class="container py-4">
         <!-- Utility bar -->
         <div class="d-flex justify-content-start align-items-center mb-2" id="utilityBar">
-            <a href="mailto:zhi@zhisystems.org" class="text-muted small text-decoration-none">Contact Us</a>
+            <a href="https://zhisystems.org" target="_blank" rel="noopener noreferrer"
+               class="contact-brand d-inline-flex align-items-center text-decoration-none"
+               aria-label="Visit Zhi Systems">
+                <img src="{{ url_for('company_logo') }}" alt="Zhi Systems logo" class="company-logo">
+                <span class="text-muted small ms-2">Contact Us</span>
+            </a>
             <span class="text-muted small ms-3" aria-label="Unique visitor count">
                 Unique visitors: {{ "{:,}".format(visitor_count) }}
             </span>

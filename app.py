@@ -118,6 +118,14 @@ def favicon():
         max_age=86400,
     )
 
+@app.route('/company-logo.png')
+def company_logo():
+    return send_file(
+        os.path.join(app.root_path, 'attached_assets', 'zhi_logoc_1787652283138.png'),
+        mimetype='image/png',
+        max_age=86400,
+    )
+
 @app.route('/robots.txt')
 def robots():
     sitemap_url = url_for('sitemap', _external=True)
