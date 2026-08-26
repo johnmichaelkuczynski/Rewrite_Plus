@@ -20,6 +20,15 @@
     min-width: 120px;
 }
 
+.homework-action-panel {
+    border: 1px solid rgba(var(--bs-primary-rgb), 0.55);
+    box-shadow: 0 0 0 1px rgba(var(--bs-primary-rgb), 0.12), 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.homework-action-panel .btn-lg {
+    font-weight: 600;
+}
+
 .text-area {
     min-height: 600px;
     height: 80vh;

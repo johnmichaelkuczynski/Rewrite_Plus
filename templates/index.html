@@ -117,6 +117,24 @@
             </div>
         </div>
 
+        <!-- Homework instructions and primary action -->
+        <div class="card mb-3 d-none homework-action-panel" id="homeworkActionPanel">
+            <div class="card-body">
+                <label for="homeworkParameters" class="form-label fw-semibold">Homework Specifications (Optional):</label>
+                <textarea id="homeworkParameters" class="form-control mb-2" rows="3"
+                          placeholder="Example: Write approximately 2,000 words; include 12 relevant quotations; organize the answer into five sections; define key terms; use Chicago-style citations; end with a conclusion."></textarea>
+                <div class="text-muted small mb-3">
+                    Enter any requirements for length, quotations, structure, tone, examples, formatting, or citation style.
+                </div>
+                <button id="homeworkSubmitBtn" class="btn btn-primary btn-lg w-100" type="button">
+                    Generate Homework Answer
+                </button>
+                <div class="text-muted small text-center mt-2">
+                    You can also press Ctrl+Enter (Windows) or Command+Enter (Mac).
+                </div>
+            </div>
+        </div>
+
         <!-- Main Content -->
         <div class="row">
             <!-- Input Section -->
@@ -203,12 +221,6 @@
                 <label for="outputLength" class="form-label">Output Length:</label>
                 <input type="text" id="outputLength" class="form-control" 
                        placeholder="e.g., 2 paragraphs, 5 pages">
-            </div>
-            <div class="homework-parameters-control mb-3 d-none" id="homeworkParametersControl">
-                <label for="homeworkParameters" class="form-label">Custom Homework Parameters:</label>
-                <textarea id="homeworkParameters" class="form-control" rows="4"
-                          placeholder="e.g., Use bullet points, include three examples, define technical terms, and end with a conclusion"></textarea>
-                <div class="text-muted small mt-1">Optional instructions for how the answer should be organized or written.</div>
             </div>
             <button id="extractTextBtn" class="btn btn-info" type="button">Extract Text from Image</button>
             <button id="rewriteBtn" class="btn btn-secondary" type="button">Rewrite</button>

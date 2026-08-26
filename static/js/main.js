@@ -14,7 +14,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const rewriteMode = document.getElementById('rewriteMode');
     const homeworkMode = document.getElementById('homeworkMode');
     const homeworkParameters = document.getElementById('homeworkParameters');
-    const homeworkParametersControl = document.getElementById('homeworkParametersControl');
+    const homeworkActionPanel = document.getElementById('homeworkActionPanel');
+    const homeworkSubmitBtn = document.getElementById('homeworkSubmitBtn');
     const inputTextLabel = document.getElementById('inputTextLabel');
     const outputTextLabel = document.getElementById('outputTextLabel');
     const modeDescription = document.getElementById('modeDescription');
@@ -42,7 +43,7 @@ document.addEventListener('DOMContentLoaded', function() {
         modeDescription.textContent = homework
             ? 'Answer a question or assignment directly using your selected length, level, style, and custom parameters.'
             : 'Rewrite existing text while preserving its meaning.';
-        homeworkParametersControl.classList.toggle('d-none', !homework);
+        homeworkActionPanel.classList.toggle('d-none', !homework);
 
         document.getElementById('rewriteBtn').textContent = homework ? 'Answer Homework' : 'Rewrite';
         document.getElementById('quickRewriteBtn').textContent = homework ? 'Answer Homework' : 'Quick Rewrite';
@@ -597,11 +598,26 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Event Listeners
     document.getElementById('rewriteBtn').addEventListener('click', () => processText('rewrite'));
+    homeworkSubmitBtn.addEventListener('click', () => processText('homework'));
     document.getElementById('summarizeBtn').addEventListener('click', () => processText('summarize'));
     document.getElementById('expandBtn').addEventListener('click', () => processText('expand'));
     document.getElementById('downloadBtn').addEventListener('click', downloadText);
     document.getElementById('sendChatBtn').addEventListener('click', sendChatMessage);
     document.getElementById('extractTextBtn').addEventListener('click', extractTextFromImage);
+
+    inputText.addEventListener('keydown', function(e) {
+        if (isHomeworkMode() && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            processText('homework');
+        }
+    });
+
+    homeworkParameters.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            processText('homework');
+        }
+    });
 
     chatInput.addEventListener('keypress', function(e) {
         if (e.key === 'Enter') {
