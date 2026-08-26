@@ -544,19 +544,48 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    function downloadText() {
+    async function downloadText() {
         const text = outputText.value;
         if (!text.trim()) {
             showError('No text to download');
             return;
         }
-        const blob = new Blob([text], { type: 'text/plain' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'processed_text.txt';
-        a.click();
-        window.URL.revokeObjectURL(url);
+
+        const fileFormat = document.getElementById('downloadFormat').value;
+        const outputType = isHomeworkMode() ? 'homework' : 'rewrite';
+
+        try {
+            const response = await fetch('/download', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    text,
+                    format: fileFormat,
+                    output_type: outputType
+                })
+            });
+
+            if (!response.ok) {
+                let message = 'Unable to create the download';
+                try {
+                    const data = await response.json();
+                    if (data.error) message = data.error;
+                } catch (e) { /* ignore non-JSON errors */ }
+                throw new Error(message);
+            }
+
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${outputType === 'homework' ? 'homework_answer' : 'rewrite_output'}.${fileFormat}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+        } catch (error) {
+            showError(error.message || 'Unable to download the output');
+        }
     }
 
     // Add extract text functionality

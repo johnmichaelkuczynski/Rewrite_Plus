@@ -160,6 +160,15 @@
                         </button>
                     </div>
                     <textarea id="outputText" class="form-control text-area" readonly></textarea>
+                    <div class="input-group mt-2">
+                        <label class="input-group-text" for="downloadFormat">Download as</label>
+                        <select id="downloadFormat" class="form-select" aria-label="Download file format">
+                            <option value="pdf">PDF (.pdf)</option>
+                            <option value="docx">Word (.docx)</option>
+                            <option value="txt">Plain Text (.txt)</option>
+                        </select>
+                        <button id="downloadBtn" class="btn btn-info" type="button">Download Output</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -226,7 +235,6 @@
             <button id="rewriteBtn" class="btn btn-secondary" type="button">Rewrite</button>
             <button id="summarizeBtn" class="btn btn-secondary" type="button">Summarize</button>
             <button id="expandBtn" class="btn btn-secondary" type="button">Expand</button>
-            <button id="downloadBtn" class="btn btn-info" type="button">Download</button>
         </div>
 
         <!-- Chat Section -->

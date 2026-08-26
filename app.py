@@ -1,5 +1,6 @@
 import os
 import logging
+from io import BytesIO
 from datetime import datetime
 from uuid import uuid4
 from xml.sax.saxutils import escape
@@ -14,6 +15,14 @@ import PyPDF2
 from docx import Document
 from PIL import Image
 import pytesseract
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+import reportlab
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
@@ -52,6 +61,12 @@ with app.app_context():
 
 VISITOR_COOKIE_NAME = "rewrite_plus_visitor"
 VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 730  # Two years
+
+PDF_FONT_NAME = "RewritePlusVera"
+PDF_BOLD_FONT_NAME = "RewritePlusVeraBold"
+REPORTLAB_FONT_DIR = os.path.join(os.path.dirname(reportlab.__file__), "fonts")
+pdfmetrics.registerFont(TTFont(PDF_FONT_NAME, os.path.join(REPORTLAB_FONT_DIR, "Vera.ttf")))
+pdfmetrics.registerFont(TTFont(PDF_BOLD_FONT_NAME, os.path.join(REPORTLAB_FONT_DIR, "VeraBd.ttf")))
 
 @app.before_request
 def register_unique_visitor():
@@ -320,6 +335,88 @@ def process():
     except Exception as e:
         logger.error(f"Error in /process: {str(e)}")
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/download', methods=['POST'])
+def download_output():
+    """Create a real TXT, Word, or PDF file from the current output."""
+    data = request.get_json(silent=True) or {}
+    text = data.get('text', '')
+    file_format = str(data.get('format', 'txt')).lower()
+    output_type = 'homework_answer' if data.get('output_type') == 'homework' else 'rewrite_output'
+
+    if not isinstance(text, str) or not text.strip():
+        return jsonify({'error': 'No output text provided'}), 400
+    if len(text) > 5_000_000:
+        return jsonify({'error': 'The output is too large to download'}), 413
+    if file_format not in {'txt', 'docx', 'pdf'}:
+        return jsonify({'error': 'Unsupported download format'}), 400
+
+    buffer = BytesIO()
+
+    if file_format == 'txt':
+        buffer.write(text.encode('utf-8'))
+        mimetype = 'text/plain; charset=utf-8'
+        extension = 'txt'
+    elif file_format == 'docx':
+        document = Document()
+        document.add_heading(
+            'Homework Answer' if output_type == 'homework_answer' else 'Rewritten Text',
+            level=1
+        )
+        for paragraph in text.splitlines():
+            document.add_paragraph(paragraph)
+        document.save(buffer)
+        mimetype = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        extension = 'docx'
+    else:
+        styles = getSampleStyleSheet()
+        title_style = ParagraphStyle(
+            'OutputTitle',
+            parent=styles['Title'],
+            fontName=PDF_BOLD_FONT_NAME,
+            alignment=TA_CENTER,
+            spaceAfter=18,
+        )
+        body_style = ParagraphStyle(
+            'OutputBody',
+            parent=styles['BodyText'],
+            fontName=PDF_FONT_NAME,
+            fontSize=11,
+            leading=16,
+            spaceAfter=10,
+        )
+        pdf = SimpleDocTemplate(
+            buffer,
+            pagesize=letter,
+            rightMargin=0.75 * inch,
+            leftMargin=0.75 * inch,
+            topMargin=0.75 * inch,
+            bottomMargin=0.75 * inch,
+            title='Homework Answer' if output_type == 'homework_answer' else 'Rewritten Text',
+        )
+        story = [
+            Paragraph(
+                'Homework Answer' if output_type == 'homework_answer' else 'Rewritten Text',
+                title_style
+            )
+        ]
+        for block in text.split('\n\n'):
+            safe_block = escape(block.strip()).replace('\n', '<br/>')
+            if safe_block:
+                story.append(Paragraph(safe_block, body_style))
+                story.append(Spacer(1, 4))
+        pdf.build(story)
+        mimetype = 'application/pdf'
+        extension = 'pdf'
+
+    buffer.seek(0)
+    return send_file(
+        buffer,
+        mimetype=mimetype,
+        as_attachment=True,
+        download_name=f'{output_type}.{extension}'
+    )
 
 @app.route('/process_chunk', methods=['POST'])
 def process_chunk_route():
