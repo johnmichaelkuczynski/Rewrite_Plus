@@ -70,6 +70,17 @@
         <p class="text-center text-muted mb-4">
             AI text rewriting, summarization, expansion, OCR, and author-style writing for documents of any length.
         </p>
+        <div class="mode-switch text-center mb-4" aria-label="Processing mode">
+            <div class="btn-group" role="group">
+                <input type="radio" class="btn-check" name="processingMode" id="rewriteMode" value="rewrite" checked>
+                <label class="btn btn-outline-primary" for="rewriteMode">Rewrite</label>
+                <input type="radio" class="btn-check" name="processingMode" id="homeworkMode" value="homework">
+                <label class="btn btn-outline-primary" for="homeworkMode">Homework</label>
+            </div>
+            <div id="modeDescription" class="text-muted small mt-2">
+                Rewrite existing text while preserving its meaning.
+            </div>
+        </div>
 
         <!-- Error Message -->
         <div id="errorMessage" class="alert alert-danger error-message" role="alert"></div>
@@ -112,7 +123,7 @@
             <div class="col-md-6 mb-4">
                 <div class="form-group">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label for="inputText">Input Text:</label>
+                        <label for="inputText" id="inputTextLabel">Input Text:</label>
                         <button id="clearInputBtn" class="btn btn-outline-secondary btn-sm">
                             Clear Text
                         </button>
@@ -125,7 +136,7 @@
             <div class="col-md-6 mb-4">
                 <div class="form-group">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label for="outputText">Processed Text:</label>
+                        <label for="outputText" id="outputTextLabel">Processed Text:</label>
                         <button id="clearOutputBtn" class="btn btn-outline-secondary btn-sm">
                             Clear Text
                         </button>
@@ -159,7 +170,7 @@
                            placeholder="e.g., Shakespeare, Bertrand Russell, Ernest Hemingway">
                     <button id="styleRewriteBtn" class="btn btn-primary">Rewrite in Style</button>
                 </div>
-                <div class="text-muted small mt-1">Press Enter or click button to rewrite in the author's style</div>
+                <div class="text-muted small mt-1" id="authorStyleHelp">Press Enter or click button to rewrite in the author's style</div>
             </div>
 
             <div class="level-control mb-3">
@@ -192,6 +203,12 @@
                 <label for="outputLength" class="form-label">Output Length:</label>
                 <input type="text" id="outputLength" class="form-control" 
                        placeholder="e.g., 2 paragraphs, 5 pages">
+            </div>
+            <div class="homework-parameters-control mb-3 d-none" id="homeworkParametersControl">
+                <label for="homeworkParameters" class="form-label">Custom Homework Parameters:</label>
+                <textarea id="homeworkParameters" class="form-control" rows="4"
+                          placeholder="e.g., Use bullet points, include three examples, define technical terms, and end with a conclusion"></textarea>
+                <div class="text-muted small mt-1">Optional instructions for how the answer should be organized or written.</div>
             </div>
             <button id="extractTextBtn" class="btn btn-info" type="button">Extract Text from Image</button>
             <button id="rewriteBtn" class="btn btn-secondary" type="button">Rewrite</button>

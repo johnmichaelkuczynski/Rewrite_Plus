@@ -16,6 +16,10 @@
     box-shadow: 0 0 0 2px rgba(var(--bs-primary-rgb), 0.3);
 }
 
+.mode-switch .btn {
+    min-width: 120px;
+}
+
 .text-area {
     min-height: 600px;
     height: 80vh;

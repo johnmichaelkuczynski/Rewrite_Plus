@@ -226,7 +226,8 @@ def _call_with_fallback(system_prompt, user_prompt, preferred_provider=None,
 # ── Public API ──────────────────────────────────────────────────────────────
 
 def process_text(text, action, sophistication=None, length=None,
-                 maintain_length=False, author_style='', provider=None):
+                 maintain_length=False, author_style='', custom_parameters='',
+                 provider=None):
     """Process text using the specified provider with automatic fallback."""
     if not sophistication and not author_style:
         sophistication = "a high school graduate"
@@ -234,15 +235,15 @@ def process_text(text, action, sophistication=None, length=None,
     try:
         if action == 'summarize':
             return _do_process(text, action, sophistication, length,
-                               maintain_length, author_style, provider)
+                               maintain_length, author_style, custom_parameters, provider)
         else:
             chunks = split_text(text)
             if len(chunks) == 1:
                 return _do_process(chunks[0], action, sophistication, length,
-                                   maintain_length, author_style, provider)
+                                   maintain_length, author_style, custom_parameters, provider)
             results = [
                 _do_process(chunk, action, sophistication, length,
-                            maintain_length, author_style, provider)
+                            maintain_length, author_style, custom_parameters, provider)
                 for chunk in chunks
             ]
             return '\n\n'.join(results)
@@ -252,7 +253,8 @@ def process_text(text, action, sophistication=None, length=None,
 
 
 def process_text_stream(text, action, sophistication=None, length=None,
-                        maintain_length=False, author_style='', provider=None):
+                        maintain_length=False, author_style='', custom_parameters='',
+                        provider=None):
     """Generator version of process_text: yields text pieces as they arrive."""
     if not sophistication and not author_style:
         sophistication = "a high school graduate"
@@ -269,7 +271,8 @@ def process_text_stream(text, action, sophistication=None, length=None,
                 yield '\n\n'
             first = False
             system_prompt, user_prompt, temperature = _build_prompts(
-                chunk, action, sophistication, length, maintain_length, author_style)
+                chunk, action, sophistication, length, maintain_length,
+                author_style, custom_parameters)
             for piece in _stream_with_fallback(system_prompt, user_prompt,
                                                preferred_provider=provider,
                                                temperature=temperature):
@@ -279,13 +282,40 @@ def process_text_stream(text, action, sophistication=None, length=None,
         yield f"Error processing text: {e}"
 
 
-def _build_prompts(chunk, action, sophistication, length, maintain_length, author_style):
+def _build_prompts(chunk, action, sophistication, length, maintain_length,
+                   author_style, custom_parameters=''):
     """Return (system_prompt, user_prompt, temperature) for a chunk."""
     if maintain_length:
         word_count = len(chunk.split())
         length = f"approximately {word_count} words"
 
     length_instruction = f" The output should be {length}." if length else ""
+
+    if action == 'homework':
+        requirements = [f"Write for {sophistication}."]
+        if length:
+            requirements.append(f"Make the answer {length}.")
+        if author_style:
+            requirements.append(
+                f"Use the recognizable writing style of {author_style}, while presenting "
+                f"the answer as original work and never claiming {author_style} wrote it."
+            )
+        if custom_parameters:
+            requirements.append(f"Follow these additional instructions: {custom_parameters}")
+
+        system_prompt = (
+            "You are a rigorous, perceptive homework assistant. Answer the user's question "
+            "or assignment directly and completely; do not merely rewrite or paraphrase the "
+            "assignment. Give a clear, original explanation with sound reasoning and relevant "
+            "examples. Distinguish facts from interpretation. If the question depends on "
+            "uncertain or time-sensitive facts, acknowledge uncertainty rather than inventing "
+            "details. Follow every response requirement supplied by the user."
+        )
+        user_prompt = (
+            f"Question or assignment:\n{chunk}\n\n"
+            f"Response requirements:\n- " + "\n- ".join(requirements)
+        )
+        return system_prompt, user_prompt, 0.3
 
     if author_style:
         system_prompt = (
@@ -316,9 +346,10 @@ def _build_prompts(chunk, action, sophistication, length, maintain_length, autho
 
 
 def _do_process(chunk, action, sophistication, length, maintain_length,
-                author_style, provider):
+                author_style, custom_parameters, provider):
     system_prompt, user_prompt, temperature = _build_prompts(
-        chunk, action, sophistication, length, maintain_length, author_style)
+        chunk, action, sophistication, length, maintain_length,
+        author_style, custom_parameters)
     result, _ = _call_with_fallback(system_prompt, user_prompt,
                                      preferred_provider=provider,
                                      temperature=temperature)

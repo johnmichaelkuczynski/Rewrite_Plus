@@ -11,10 +11,52 @@ document.addEventListener('DOMContentLoaded', function() {
     const sophisticationSlider = document.getElementById('sophisticationSlider');
     const outputLength = document.getElementById('outputLength');
     const providerSelect = document.getElementById('providerSelect');
+    const rewriteMode = document.getElementById('rewriteMode');
+    const homeworkMode = document.getElementById('homeworkMode');
+    const homeworkParameters = document.getElementById('homeworkParameters');
+    const homeworkParametersControl = document.getElementById('homeworkParametersControl');
+    const inputTextLabel = document.getElementById('inputTextLabel');
+    const outputTextLabel = document.getElementById('outputTextLabel');
+    const modeDescription = document.getElementById('modeDescription');
+    const authorStyleHelp = document.getElementById('authorStyleHelp');
 
     function getProvider() {
         return providerSelect ? providerSelect.value : 'anthropic';
     }
+
+    function isHomeworkMode() {
+        return homeworkMode && homeworkMode.checked;
+    }
+
+    function getCustomParameters() {
+        return isHomeworkMode() && homeworkParameters ? homeworkParameters.value.trim() : '';
+    }
+
+    function updateModeUI() {
+        const homework = isHomeworkMode();
+        inputTextLabel.textContent = homework ? 'Homework Question or Assignment:' : 'Input Text:';
+        outputTextLabel.textContent = homework ? 'Homework Answer:' : 'Processed Text:';
+        inputText.placeholder = homework
+            ? 'Enter a homework question or assignment, e.g., Explain why the gold standard would hurt the USA economy in 2026...'
+            : 'Enter your text here or upload a document above...';
+        modeDescription.textContent = homework
+            ? 'Answer a question or assignment directly using your selected length, level, style, and custom parameters.'
+            : 'Rewrite existing text while preserving its meaning.';
+        homeworkParametersControl.classList.toggle('d-none', !homework);
+
+        document.getElementById('rewriteBtn').textContent = homework ? 'Answer Homework' : 'Rewrite';
+        document.getElementById('quickRewriteBtn').textContent = homework ? 'Answer Homework' : 'Quick Rewrite';
+        document.getElementById('styleRewriteBtn').textContent = homework ? 'Answer in Style' : 'Rewrite in Style';
+        document.getElementById('summarizeBtn').classList.toggle('d-none', homework);
+        document.getElementById('expandBtn').classList.toggle('d-none', homework);
+        authorStyleHelp.textContent = homework
+            ? 'Press Enter or click the button to answer in the selected author’s style'
+            : 'Press Enter or click the button to rewrite in the author’s style';
+    }
+
+    rewriteMode.addEventListener('change', updateModeUI);
+    homeworkMode.addEventListener('change', updateModeUI);
+    updateModeUI();
 
     // Stream a processing request and write pieces into the output box as they arrive
     async function streamToOutput(url, payload) {
@@ -410,31 +452,37 @@ document.addEventListener('DOMContentLoaded', function() {
     async function processText(action, authorStyle = '') {
         try {
             if (!inputText.value.trim()) {
-                showError('Please enter some text to process');
+                showError(isHomeworkMode()
+                    ? 'Please enter a homework question or assignment'
+                    : 'Please enter some text to process');
                 return;
             }
 
             loadingSpinner.style.display = 'block';
             const sophisticationLevel = sophisticationInput.value || sophisticationLevels[sophisticationSlider.value - 1];
             const length = outputLength.value;
+            const effectiveAction = isHomeworkMode() ? 'homework' : action;
+            const customParameters = getCustomParameters();
 
             if (currentDocumentId && currentChunkNumber) {
                 await streamToOutput('/process_chunk', {
                     document_id: currentDocumentId,
                     chunk_number: currentChunkNumber,
-                    action: action,
+                    action: effectiveAction,
                     sophistication: sophisticationLevel,
                     length: length,
                     author_style: authorStyle,
+                    custom_parameters: customParameters,
                     provider: getProvider()
                 });
             } else {
                 await streamToOutput('/process', {
                     text: inputText.value,
-                    action: action,
+                    action: effectiveAction,
                     sophistication: sophisticationLevel,
                     length: length,
                     author_style: authorStyle,
+                    custom_parameters: customParameters,
                     provider: getProvider()
                 });
             }
@@ -562,6 +610,13 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     document.getElementById('quickRewriteBtn').addEventListener('click', async function() {
+        if (!inputText.value.trim()) {
+            showError(isHomeworkMode()
+                ? 'Please enter a homework question or assignment'
+                : 'Please enter some text to process');
+            return;
+        }
+
         const educationLevel = document.getElementById('educationLevel').value;
         const inputLength = inputText.value.split(/\s+/).length; // Count words in input
 
@@ -584,14 +639,31 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             loadingSpinner.style.display = 'block';
 
-            await streamToOutput('/process', {
-                text: inputText.value,
-                action: 'rewrite',
-                sophistication: sophisticationLevel,
-                length: `approximately ${inputLength} words`,
-                maintain_length: true,
-                provider: getProvider()
-            });
+            if (isHomeworkMode()) {
+                const isChunk = currentDocumentId && currentChunkNumber;
+                await streamToOutput(isChunk ? '/process_chunk' : '/process', {
+                    ...(isChunk ? {
+                        document_id: currentDocumentId,
+                        chunk_number: currentChunkNumber
+                    } : {
+                        text: inputText.value
+                    }),
+                    action: 'homework',
+                    sophistication: sophisticationLevel,
+                    length: outputLength.value,
+                    custom_parameters: getCustomParameters(),
+                    provider: getProvider()
+                });
+            } else {
+                await streamToOutput('/process', {
+                    text: inputText.value,
+                    action: 'rewrite',
+                    sophistication: sophisticationLevel,
+                    length: `approximately ${inputLength} words`,
+                    maintain_length: true,
+                    provider: getProvider()
+                });
+            }
         } catch (error) {
             const msg = error.message || '';
             if (msg.includes('rate limit') || msg.includes('Rate limit')) {
@@ -621,20 +693,24 @@ document.addEventListener('DOMContentLoaded', function() {
             // If we have an active document, use process_chunk
             const isChunk = currentDocumentId && currentChunkNumber;
             const url = isChunk ? '/process_chunk' : '/process';
+            const homework = isHomeworkMode();
+            const sophisticationLevel = sophisticationInput.value || sophisticationLevels[sophisticationSlider.value - 1];
             const payload = isChunk ? {
                 document_id: currentDocumentId,
                 chunk_number: currentChunkNumber,
-                action: 'rewrite',
+                action: homework ? 'homework' : 'rewrite',
                 author_style: authorStyle,
-                sophistication: '',
-                length: '',
+                sophistication: homework ? sophisticationLevel : '',
+                length: homework ? outputLength.value : '',
+                custom_parameters: homework ? getCustomParameters() : '',
                 provider: getProvider()
             } : {
                 text: inputText.value,
-                action: 'rewrite',
+                action: homework ? 'homework' : 'rewrite',
                 author_style: authorStyle,
-                sophistication: '',
-                length: '',
+                sophistication: homework ? sophisticationLevel : '',
+                length: homework ? outputLength.value : '',
+                custom_parameters: homework ? getCustomParameters() : '',
                 provider: getProvider()
             };
 

@@ -283,6 +283,7 @@ def process():
         length = data.get('length', '')
         maintain_length = data.get('maintain_length', False)
         author_style = data.get('author_style', '')
+        custom_parameters = data.get('custom_parameters', '')
         provider = data.get('provider', None)
 
         logger.debug(f"Processing text with action: {action}, author_style: {author_style}, provider: {provider}")
@@ -295,6 +296,7 @@ def process():
                 length=length,
                 maintain_length=maintain_length,
                 author_style=author_style,
+                custom_parameters=custom_parameters,
                 provider=provider
             )
             return Response(
@@ -310,6 +312,7 @@ def process():
             length=length,
             maintain_length=maintain_length,
             author_style=author_style,
+            custom_parameters=custom_parameters,
             provider=provider
         )
 
@@ -331,6 +334,7 @@ def process_chunk_route():
         sophistication = data.get('sophistication', '')
         length = data.get('length', '')
         author_style = data.get('author_style', '')
+        custom_parameters = data.get('custom_parameters', '')
         provider = data.get('provider', None)
 
         # Get document and chunk
@@ -356,6 +360,7 @@ def process_chunk_route():
                     sophistication=sophistication,
                     length=length,
                     author_style=author_style,
+                    custom_parameters=custom_parameters,
                     provider=provider
                 ):
                     collected.append(piece)
@@ -384,6 +389,7 @@ def process_chunk_route():
             sophistication=sophistication,
             length=length,
             author_style=author_style,
+            custom_parameters=custom_parameters,
             provider=provider
         )
 
