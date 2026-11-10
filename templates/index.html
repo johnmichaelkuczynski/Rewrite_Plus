@@ -59,8 +59,16 @@
                aria-label="Visit Zhi Systems AI">
                 <img src="{{ url_for('company_logo') }}" alt="Zhi Systems logo" class="company-logo">
             </a>
-            <a href="mailto:jmkuczynski@yahoo.com"
-               class="text-muted small ms-2 text-decoration-none">Contact Us</a>
+            <div class="d-flex flex-column align-items-center ms-2">
+                <a href="mailto:jmkuczynski@yahoo.com"
+                   class="text-muted small text-decoration-none">Contact Us</a>
+                <a href="mailto:jmkuczynski@yahoo.com"
+                   class="text-muted text-decoration-none"
+                   style="font-size: 14px; line-height: 1;"
+                   aria-label="Email us">
+                    <span aria-hidden="true">☺</span>
+                </a>
+            </div>
             <span class="text-muted small ms-3" aria-label="Unique visitor count">
                 Unique visitors: {{ "{:,}".format(visitor_count) }}
             </span>
