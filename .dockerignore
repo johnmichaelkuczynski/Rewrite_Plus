@@ -1,0 +1,15 @@
+**
+!requirements.txt
+!app.py
+!ai_processor.py
+!main.py
+!models.py
+!web_scraper.py
+!gunicorn.conf.py
+!templates/
+!templates/**
+!static/
+!static/**
+!generated-icon.png
+!attached_assets/
+!attached_assets/zhi_logoc_1787652283138.png

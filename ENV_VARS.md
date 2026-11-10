@@ -1,0 +1,64 @@
+# Coolify environment and deployment
+
+## Variables read by the application
+
+| Variable | Required to start? | Expected value |
+|---|---|---|
+| `DATABASE_URL` | Yes, unless the legacy alias below is supplied | PostgreSQL SQLAlchemy URL: `postgresql://USER:PASSWORD@HOST:5432/DB?sslmode=require`. Use the existing external database; do not copy credentials into Git. The database must exist and the user must be permitted to create tables. |
+| `NEON_DATABASE_URL` | No | Backward-compatible alias for the existing external Neon database. Takes precedence when present to preserve the existing workspace's data source. On Coolify, set only DATABASE_URL. Neon is standard external PostgreSQL, not Replit DB. |
+| `PUBLIC_BASE_URL` | No; recommended in production | Your public HTTPS origin, e.g. `https://rewrite.example.com`, without a path. Used for canonical, sitemap and robots URLs. Defaults to the proxy-forwarded request origin. |
+| `PORT` | No | Integer listening port; default `5000`. Leave at 5000 for the supplied Coolify configuration. |
+| `ANTHROPIC_API_KEY` | No | Anthropic API credential; enables Claude. |
+| `OPENAI_API_KEY` | No | OpenAI API credential. |
+| `DEEPSEEK_API_KEY` | No | DeepSeek API credential. |
+| `XAI_API_KEY` | No | xAI API credential; enables Grok. |
+| `VENICE_API_KEY` | No | Venice AI API credential. |
+| `PERPLEXITY_API_KEY` | No | Perplexity credential for the web-scraping helper. |
+
+At least one supported AI provider key is needed for generation, but no AI key
+is required to boot, view the page, use OCR, or download existing output.
+Clients are created only when requested. Stripe, Google OAuth, SESSION_SECRET,
+PGHOST/PGUSER/PGPASSWORD, and REPLIT_* variables are not used by this app.
+There is no login or session middleware. The anonymous visitor cookie is
+HttpOnly, SameSite=Lax, and Secure when Traefik forwards HTTPS.
+
+The Docker image also sets standard Python/pip runtime flags
+`PYTHONDONTWRITEBYTECODE`, `PYTHONUNBUFFERED`, and `PIP_DISABLE_PIP_VERSION_CHECK`;
+these are interpreter/tool settings, not application credentials.
+
+## Coolify setup
+
+1. Select this repository's `main` branch, Dockerfile build pack, root build
+   context `/`, and root `Dockerfile`. The Python base image supports linux/arm64
+   and amd64; build on the ARM host or choose linux/arm64 in your build tooling.
+2. Set DATABASE_URL and PUBLIC_BASE_URL as runtime variables, plus desired AI
+   keys. Build-time secrets are not needed. Keep the current database if existing
+   visitor counts and documents should remain available.
+3. Set the internal destination port to 5000 and attach the HTTPS domain in
+   Coolify. Traefik terminates TLS and forwards HTTP to the container.
+4. Route traffic exclusively through Traefik. It must overwrite
+   X-Forwarded-For, X-Forwarded-Proto, and X-Forwarded-Host; Flask trusts one proxy.
+   Do not publish the container port directly to the Internet.
+5. Use GET `/healthz` for readiness. It verifies database connectivity without
+   adding visitors. Allow 60 seconds for startup. Avoid buffering middleware on
+   streaming routes and allow long requests (Gunicorn timeout is 300 seconds).
+6. Allow uploads up to 300 MB in any upstream proxy limit. `uploads/` contains
+   temporary input files; processed document chunks persist in PostgreSQL.
+
+The production command is `gunicorn --config gunicorn.conf.py main:app`.
+Dependencies are pinned with hashes in requirements.txt, exported from uv.lock:
+`uv export --frozen --no-dev --no-emit-project --output-file requirements.txt`.
+The image installs dependencies once and compiles Python sources during build.
+There is no package.json, npm lockfile, Node build, Puppeteer, or Express.
+main.py and pyproject.toml are real application files, not unused placeholders.
+
+To validate on the destination:
+
+```sh
+docker build --platform linux/arm64 -t rewrite-plus .
+docker run --rm --env-file /secure/path/runtime.env -p 5000:5000 rewrite-plus
+curl --fail http://127.0.0.1:5000/healthz
+```
+
+Do not commit runtime.env. The Docker context uses an allowlist and excludes
+workspace settings, secrets, caches, uploaded documents, and unrelated assets.

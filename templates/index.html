@@ -11,7 +11,7 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <meta name="bingbot" content="index, follow, max-snippet:-1, max-video-preview:-1">
-    {% set canonical_url = url_for('index', _external=True) %}
+    {% set canonical_url = public_url('index') %}
     <link rel="canonical" href="{{ canonical_url }}">
     <link rel="icon" href="{{ url_for('favicon') }}" type="image/png">
     <meta property="og:type" content="website">
@@ -44,7 +44,7 @@
       ]
     }
     </script>
-    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/bootstrap-dark.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/custom.css') }}" rel="stylesheet">
     <!-- Add Bootstrap JavaScript and its dependencies -->
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>

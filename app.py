@@ -25,7 +25,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 import reportlab
 
 # Configure logging
-logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 class Base(DeclarativeBase):
@@ -33,13 +33,25 @@ class Base(DeclarativeBase):
 
 db = SQLAlchemy(model_class=Base)
 app = Flask(__name__)
-app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 # Configure the database
-# Use the external Neon Postgres database (falls back to built-in DB if unset)
+# Standard PostgreSQL URL; retain the existing external Neon alias for compatibility.
 app.config["SQLALCHEMY_DATABASE_URI"] = (
     os.environ.get("NEON_DATABASE_URL") or os.environ.get("DATABASE_URL")
 )
+if not app.config["SQLALCHEMY_DATABASE_URI"]:
+    raise RuntimeError("DATABASE_URL is required (PostgreSQL connection URL)")
+if app.config["SQLALCHEMY_DATABASE_URI"].startswith("postgres://"):
+    app.config["SQLALCHEMY_DATABASE_URI"] = app.config["SQLALCHEMY_DATABASE_URI"].replace(
+        "postgres://", "postgresql://", 1
+    )
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+
+def public_url(endpoint):
+    return PUBLIC_BASE_URL + url_for(endpoint) if PUBLIC_BASE_URL else url_for(endpoint, _external=True)
+
+app.jinja_env.globals["public_url"] = public_url
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_recycle": 300,
     "pool_pre_ping": True,
@@ -105,7 +117,7 @@ def set_unique_visitor_cookie(response):
             request._visitor_key,
             max_age=VISITOR_COOKIE_MAX_AGE,
             httponly=True,
-            secure=request.is_secure or bool(os.environ.get("REPLIT_DEV_DOMAIN")),
+            secure=request.is_secure,
             samesite="Lax",
         )
     return response
@@ -119,6 +131,17 @@ def index():
         providers=providers,
         visitor_count=visitor_count,
     )
+
+@app.route('/healthz')
+def health():
+    """Readiness probe without counting a visit or calling an AI provider."""
+    try:
+        db.session.execute(db.text("SELECT 1"))
+        return jsonify(status="ok")
+    except Exception:
+        db.session.rollback()
+        logger.exception("Database readiness check failed")
+        return jsonify(status="unavailable"), 503
 
 @app.route('/api/visitors/count')
 def visitor_count():
@@ -143,7 +166,7 @@ def company_logo():
 
 @app.route('/robots.txt')
 def robots():
-    sitemap_url = url_for('sitemap', _external=True)
+    sitemap_url = public_url('sitemap')
     return Response(
         "User-agent: *\n"
         "Allow: /\n"
@@ -153,7 +176,7 @@ def robots():
 
 @app.route('/sitemap.xml')
 def sitemap():
-    homepage_url = escape(url_for('index', _external=True))
+    homepage_url = escape(public_url('index'))
     return Response(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

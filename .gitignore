@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pythonlibs/
+.venv/
+.cache/
+.env
+.env.*
+runtime.env
+uploads/
+instance/
