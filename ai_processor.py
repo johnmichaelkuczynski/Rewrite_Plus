@@ -282,9 +282,25 @@ def process_text_stream(text, action, sophistication=None, length=None,
         yield f"Error processing text: {e}"
 
 
+PLAIN_TEXT_RULE = (
+    "Output plain text only. Do not use Markdown or any formatting symbols: no asterisks, "
+    "no pound-sign headings, no bold or italic markers, no code fences. Mark headings and "
+    "section breaks simply by putting the heading on its own line with blank lines around it."
+)
+
+
 def _build_prompts(chunk, action, sophistication, length, maintain_length,
                    author_style, custom_parameters=''):
     """Return (system_prompt, user_prompt, temperature) for a chunk."""
+    system_prompt, user_prompt, temperature = _build_prompts_base(
+        chunk, action, sophistication, length, maintain_length,
+        author_style, custom_parameters)
+    system_prompt = f"{system_prompt}\n\n{PLAIN_TEXT_RULE}" if system_prompt else PLAIN_TEXT_RULE
+    return system_prompt, user_prompt, temperature
+
+
+def _build_prompts_base(chunk, action, sophistication, length, maintain_length,
+                        author_style, custom_parameters=''):
     if maintain_length:
         word_count = len(chunk.split())
         length = f"approximately {word_count} words"

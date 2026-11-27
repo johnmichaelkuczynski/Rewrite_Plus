@@ -69,6 +69,21 @@ document.addEventListener('DOMContentLoaded', function() {
     homeworkMode.addEventListener('change', updateModeUI);
     updateModeUI();
 
+    // Remove Markdown symbols (**bold**, # headings, * bullets, code fences) from AI output
+    function stripMarkdown(text) {
+        return text
+            .replace(/^```[^\n]*\n?/gm, '')
+            .replace(/^[ \t]*([-*_])([ \t]*\1){2,}[ \t]*$/gm, '')
+            .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, '')
+            .replace(/^([ \t]*)[*+][ \t]+/gm, '$1- ')
+            .replace(/\*\*\*([^*\n]+?)\*\*\*/g, '$1')
+            .replace(/\*\*([^\n]+?)\*\*/g, '$1')
+            .replace(/__([^_\n]+?)__/g, '$1')
+            .replace(/(^|[^\w*])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '$1$2')
+            .replace(/`([^`\n]+)`/g, '$1')
+            .replace(/\*\*/g, '');
+    }
+
     // Stream a processing request and write pieces into the output box as they arrive
     async function streamToOutput(url, payload) {
         const response = await fetch(url, {
@@ -90,13 +105,16 @@ document.addEventListener('DOMContentLoaded', function() {
         outputText.value = '';
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
+        let raw = '';
         while (true) {
             const { done, value } = await reader.read();
             if (done) break;
-            outputText.value += decoder.decode(value, { stream: true });
+            raw += decoder.decode(value, { stream: true });
+            outputText.value = stripMarkdown(raw);
             outputText.scrollTop = outputText.scrollHeight;
         }
-        outputText.value += decoder.decode();
+        raw += decoder.decode();
+        outputText.value = stripMarkdown(raw);
     }
 
     // Define sophistication levels globally
@@ -442,7 +460,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // Update the text areas with the new chunk
             inputText.value = chunk.original_chunk;
             if (chunk.processed_chunk) {
-                outputText.value = chunk.processed_chunk;
+                outputText.value = stripMarkdown(chunk.processed_chunk);
             }
 
             currentChunkNumber = chunk.chunk_number;
