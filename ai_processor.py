@@ -333,9 +333,23 @@ def _build_prompts(chunk, action, sophistication, length, maintain_length,
             f"3. Their philosophical viewpoint and way of thinking\n"
             f"4. Their signature rhetorical devices and argumentative style\n"
             f"5. Their characteristic tone and mannerisms\n\n"
+            f"{_custom_instruction_block(custom_parameters)}"
             f"Text to rewrite:\n{chunk}"
         )
         return system_prompt, user_prompt, 0.2
+
+    if custom_parameters:
+        tasks = {
+            'rewrite': 'Rewrite the following text',
+            'summarize': 'Summarize the following text',
+            'expand': 'Expand and explain the following text in detail',
+        }
+        task = tasks.get(action, tasks['rewrite'])
+        return None, (
+            f"{task} for {sophistication}.{length_instruction}\n\n"
+            f"{_custom_instruction_block(custom_parameters)}"
+            f"Text:\n{chunk}"
+        ), None
 
     prompts = {
         'rewrite':  f"Rewrite the following text for {sophistication}{length_instruction}:\n\n{chunk}",
@@ -343,6 +357,15 @@ def _build_prompts(chunk, action, sophistication, length, maintain_length,
         'expand':   f"Expand and explain the following text in detail for {sophistication}{length_instruction}:\n\n{chunk}",
     }
     return None, prompts.get(action, prompts['rewrite']), None
+
+
+def _custom_instruction_block(custom_parameters):
+    if not custom_parameters:
+        return ""
+    return (
+        "Follow these custom instructions exactly. If they conflict with the length "
+        f"requirement above, the custom instructions take precedence:\n{custom_parameters}\n\n"
+    )
 
 
 def _do_process(chunk, action, sophistication, length, maintain_length,

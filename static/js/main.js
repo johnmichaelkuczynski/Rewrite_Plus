@@ -29,8 +29,17 @@ document.addEventListener('DOMContentLoaded', function() {
         return homeworkMode && homeworkMode.checked;
     }
 
+    const customInstructions = document.getElementById('customInstructions');
+
     function getCustomParameters() {
-        return isHomeworkMode() && homeworkParameters ? homeworkParameters.value.trim() : '';
+        const parts = [];
+        if (isHomeworkMode() && homeworkParameters && homeworkParameters.value.trim()) {
+            parts.push(homeworkParameters.value.trim());
+        }
+        if (customInstructions && customInstructions.value.trim()) {
+            parts.push(customInstructions.value.trim());
+        }
+        return parts.join('\n');
     }
 
     function updateModeUI() {
@@ -48,6 +57,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('rewriteBtn').textContent = homework ? 'Answer Homework' : 'Rewrite';
         document.getElementById('quickRewriteBtn').textContent = homework ? 'Answer Homework' : 'Quick Rewrite';
         document.getElementById('styleRewriteBtn').textContent = homework ? 'Answer in Style' : 'Rewrite in Style';
+        document.getElementById('customInstructionsBtn').textContent = homework ? 'Answer with Instructions' : 'Rewrite with Instructions';
         document.getElementById('summarizeBtn').classList.toggle('d-none', homework);
         document.getElementById('expandBtn').classList.toggle('d-none', homework);
         authorStyleHelp.textContent = homework
@@ -706,6 +716,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     sophistication: sophisticationLevel,
                     length: `approximately ${inputLength} words`,
                     maintain_length: true,
+                    custom_parameters: getCustomParameters(),
                     provider: getProvider()
                 });
             }
@@ -747,7 +758,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 author_style: authorStyle,
                 sophistication: homework ? sophisticationLevel : '',
                 length: homework ? outputLength.value : '',
-                custom_parameters: homework ? getCustomParameters() : '',
+                custom_parameters: getCustomParameters(),
                 provider: getProvider()
             } : {
                 text: inputText.value,
@@ -755,7 +766,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 author_style: authorStyle,
                 sophistication: homework ? sophisticationLevel : '',
                 length: homework ? outputLength.value : '',
-                custom_parameters: homework ? getCustomParameters() : '',
+                custom_parameters: getCustomParameters(),
                 provider: getProvider()
             };
 
@@ -781,4 +792,12 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     styleRewriteBtn.addEventListener('click', handleStyleRewrite);
+
+    document.getElementById('customInstructionsBtn').addEventListener('click', () => {
+        if (!customInstructions.value.trim()) {
+            showError('Please enter custom instructions');
+            return;
+        }
+        processText('rewrite');
+    });
 });
