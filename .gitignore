@@ -8,3 +8,4 @@ __pycache__/
 runtime.env
 uploads/
 instance/
+/generated-artifacts/

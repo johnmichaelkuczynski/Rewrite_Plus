@@ -6,3 +6,98 @@ id = "fZEz_lbApMdJYLHkbrX8a"
 uri = "file://README.md"
 type = "text"
 title = "Rewrite Plus README"
+logical_id = "412de80e-a978-404a-b28c-b341a65952c2"
+
+[[outputs]]
+id = "B4FF-aPn3vwsYeMSRj525"
+uri = "file://promo/vo/s1.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Dense writing doesn't have to be hard work. This is Rewrite Plus."
+logical_id = "9159ad7f-ac48-48ab-875f-aa89a15b2455"
+
+[[outputs]]
+id = "9y4rDzlcftA7NTujeVlTt"
+uri = "file://generated-artifacts/promo/vo/s1_2.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Dense writing doesn't have to be hard work. This is Rewrite Plus."
+logical_id = "2acb9fa8-1921-4cc9-8cc5-cebc96996d55"
+
+[[outputs]]
+id = "Z0sp7x02kS2JB6BCV1ecE"
+uri = "file://generated-artifacts/promo/vo/s3.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Faced with something long? It summarises it, down to the essentials."
+logical_id = "2e6c62f3-1a7d-4979-9983-b918bd1a69d1"
+
+[[outputs]]
+id = "vDQe9PS034_y8vw7urEiY"
+uri = "file://generated-artifacts/promo/vo/s4.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Have only a summary? It expands it back into a full, developed text."
+logical_id = "4b92db95-00a3-47db-823f-ee7673c72ecf"
+
+[[outputs]]
+id = "N0isqTFMc4uIzT_VObVJo"
+uri = "file://generated-artifacts/promo/vo/s5.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: It rewrites in any style you like, including the style of any known author in human history."
+logical_id = "1df81841-3cb5-4704-b9e9-9f87685b38d3"
+
+[[outputs]]
+id = "iUXSbS9k3_x6ytVpcW2p4"
+uri = "file://generated-artifacts/promo/vo/s6.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Switch to Homework mode, and it works through assignments at any level, using correct notation for mathematics, logic and science."
+logical_id = "4b1d195e-b52e-4e8b-ae68-0dbb8e3b5bd8"
+
+[[outputs]]
+id = "OZWJNgb8p_xZcZbV38cQh"
+uri = "file://generated-artifacts/promo/vo/s8.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: It's ideal for college and graduate students, and for lawyers, researchers, and anyone who needs the essence of vast quantities of difficult text."
+logical_id = "1748d37c-0048-4ce8-bb59-5957b7e7ecc6"
+
+[[outputs]]
+id = "_o99z3DHSdrFl2WOj5B37"
+uri = "file://generated-artifacts/promo/vo/s9.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Rewrite Plus. Better writing. Dense reading, made easy. Try it free, at rewriteplus dot x y z."
+logical_id = "37d53ad2-9c82-441e-b232-d1b7357ea2f4"
+
+[[outputs]]
+id = "UxDNs02T3mWUvmNqgLHQ5"
+uri = "file://generated-artifacts/promo/vo/s7.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: And it's fast. Results stream out the instant you ask. Top quality, and completely customisable, from length and reading level to your own instructions."
+logical_id = "dcb78356-1602-44b8-a62f-abd33d793319"
+
+[[outputs]]
+id = "bKLrogvShoKnXnnILyIhM"
+uri = "file://generated-artifacts/promo/vo/s2.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Paste in any text, however difficult, and Rewrite Plus turns it into clear, readable prose, pitched at exactly the level you choose."
+logical_id = "ad813abe-ceaa-4e3d-91ca-8e15adf44add"
+
+[[outputs]]
+id = "sIOIXfod7Jt5Ww_F_6fFZ"
+uri = "file://generated-artifacts/promo/rewrite_plus_promo.mp4"
+type = "video"
+title = "Rewrite Plus — promotional video (82 s)"
+description = "1080p promo with relaxed British male narration, no music. Uses Dr. Kuczynski's own footage plus new real recordings of the app summarising, expanding, writing in Dickens's style, and doing homework with proper notation."
+logical_id = "69edfe6d-b4d4-4826-85dd-2f508fa351af"
+content_hash = "sha256:f0ba68f2dc92eb53b8f491f7bf4ff12bc1d31f69ba0e5c80e364e240d6b98dfd"
+size = 25035810
+mtime_ms = 1795852993615
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e8c1b935-f24e-4e9c-8ff6-c0cd751cebdf/69edfe6d-b4d4-4826-85dd-2f508fa351af/55e94b16-8c17-431e-9889-c213ab4a32cb"
+storage_version_token = "1795853024928805"
+content_type = "video/mp4"
