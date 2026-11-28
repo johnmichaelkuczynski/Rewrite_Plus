@@ -3,6 +3,7 @@
 !app.py
 !ai_processor.py
 !google_auth.py
+!billing.py
 !main.py
 !models.py
 !web_scraper.py

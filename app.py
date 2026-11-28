@@ -82,9 +82,20 @@ db.init_app(app)
 with app.app_context():
     import models  # noqa: F401
     db.create_all()
+    # create_all does not add columns to an existing table
+    for column, ddl in (("stripe_customer_id", "VARCHAR(64)"),
+                        ("stripe_subscription_id", "VARCHAR(64)"),
+                        ("subscription_status", "VARCHAR(32)")):
+        db.session.execute(db.text(f'ALTER TABLE "user" ADD COLUMN IF NOT EXISTS {column} {ddl}'))
+    db.session.execute(db.text('CREATE INDEX IF NOT EXISTS ix_user_stripe_customer_id ON "user" (stripe_customer_id)'))
+    db.session.commit()
 
 from google_auth import google_auth, current_user, google_login_configured
 app.register_blueprint(google_auth)
+from billing import billing, has_full_access, preview_stream, truncate_for_preview, stripe_configured
+app.register_blueprint(billing)
+
+PREVIEW_HEADER = 'X-Output-Preview'
 
 VISITOR_COOKIE_NAME = "rewrite_plus_visitor"
 VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 730  # Two years
@@ -148,6 +159,9 @@ def index():
         current_user=current_user(),
         google_login_enabled=google_login_configured(),
         login_error=request.args.get('login_error'),
+        full_access=has_full_access(),
+        stripe_enabled=stripe_configured(),
+        checkout_status=request.args.get('checkout'),
     )
 
 @app.route('/healthz')
@@ -355,10 +369,12 @@ def process():
                 custom_parameters=custom_parameters,
                 provider=provider
             )
+            full = has_full_access()
             return Response(
-                stream_with_context(gen),
+                stream_with_context(gen if full else preview_stream(gen)),
                 mimetype='text/plain; charset=utf-8',
-                headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-cache'}
+                headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-cache',
+                         PREVIEW_HEADER: '0' if full else '1'}
             )
 
         result = process_text(
@@ -372,7 +388,8 @@ def process():
             provider=provider
         )
 
-        return jsonify({'result': result})
+        full = has_full_access()
+        return jsonify({'result': result if full else truncate_for_preview(result), 'preview': not full})
     except Exception as e:
         logger.error(f"Error in /process: {str(e)}")
         return jsonify({'error': str(e)}), 500
@@ -490,6 +507,8 @@ def process_chunk_route():
         if data.get('stream'):
             chunk_id = chunk.id
 
+            full = has_full_access()
+
             def generate():
                 collected = []
                 for piece in process_text_stream(
@@ -515,9 +534,10 @@ def process_chunk_route():
                     db.session.rollback()
 
             return Response(
-                stream_with_context(generate()),
+                stream_with_context(generate() if full else preview_stream(generate())),
                 mimetype='text/plain; charset=utf-8',
-                headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-cache'}
+                headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-cache',
+                         PREVIEW_HEADER: '0' if full else '1'}
             )
 
         # Process the chunk
@@ -537,13 +557,21 @@ def process_chunk_route():
         db.session.commit()
 
         return jsonify({
-            'chunk': chunk.to_dict(),
+            'chunk': _chunk_for_viewer(chunk),
             'total_chunks': document.total_chunks
         })
 
     except Exception as e:
         logger.error(f"Error in /process_chunk: {str(e)}")
         return jsonify({'error': str(e)}), 500
+
+def _chunk_for_viewer(chunk):
+    """Saved output is stored in full; non-subscribers see the preview share."""
+    data = chunk.to_dict()
+    if data.get('processed_chunk') and not has_full_access():
+        data['processed_chunk'] = truncate_for_preview(data['processed_chunk'])
+        data['preview'] = True
+    return data
 
 @app.route('/get_chunk', methods=['POST'])
 def get_chunk():
@@ -568,7 +596,7 @@ def get_chunk():
             return jsonify({'error': 'Chunk not found'}), 404
 
         return jsonify({
-            'chunk': chunk.to_dict(),
+            'chunk': _chunk_for_viewer(chunk),
             'total_chunks': document.total_chunks,
             'text': chunk.original_chunk
         })
@@ -599,7 +627,8 @@ def chat():
         db.session.add(chat_message)
         db.session.commit()
 
-        return jsonify({'response': response})
+        full = has_full_access()
+        return jsonify({'response': response if full else truncate_for_preview(response), 'preview': not full})
     except Exception as e:
         logger.error(f"Error in /chat: {str(e)}")
         return jsonify({'error': str(e)}), 500

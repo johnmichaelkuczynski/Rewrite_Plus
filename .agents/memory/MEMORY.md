@@ -1,0 +1,1 @@
+- [Stripe partial-output paywall](stripe-paywall.md) — never wall the site; live Stripe account shared with other apps, webhook path /api/stripe/webhook

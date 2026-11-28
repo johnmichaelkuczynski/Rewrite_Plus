@@ -7,6 +7,9 @@ class User(db.Model):
     google_id = db.Column(db.String(64), unique=True)
     email = db.Column(db.String(120), unique=True)
     display_name = db.Column(db.String(120))
+    stripe_customer_id = db.Column(db.String(64), index=True)
+    stripe_subscription_id = db.Column(db.String(64))
+    subscription_status = db.Column(db.String(32))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     def to_dict(self):

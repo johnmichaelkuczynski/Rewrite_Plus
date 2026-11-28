@@ -84,6 +84,11 @@ document.addEventListener('DOMContentLoaded', function() {
             .replace(/\*\*/g, '');
     }
 
+    const previewNotice = document.getElementById('previewNotice');
+    function setPreviewNotice(show) {
+        if (previewNotice) previewNotice.classList.toggle('d-none', !show);
+    }
+
     // Stream a processing request and write pieces into the output box as they arrive
     async function streamToOutput(url, payload) {
         const response = await fetch(url, {
@@ -103,6 +108,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         outputText.value = '';
+        setPreviewNotice(false);
+        const isPreview = response.headers.get('X-Output-Preview') === '1';
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let raw = '';
@@ -115,6 +122,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         raw += decoder.decode();
         outputText.value = stripMarkdown(raw);
+        setPreviewNotice(isPreview && raw.trim().length > 0);
     }
 
     // Define sophistication levels globally
@@ -208,6 +216,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.getElementById('clearOutputBtn').addEventListener('click', function() {
         outputText.value = '';
+        setPreviewNotice(false);
         outputText.focus();
     });
 
@@ -456,6 +465,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // Clear both text areas before showing new content
             inputText.value = '';
             outputText.value = '';
+            setPreviewNotice(Boolean(chunk.preview));
 
             // Update the text areas with the new chunk
             inputText.value = chunk.original_chunk;

@@ -48,6 +48,11 @@ def login():
 
     state = secrets.token_urlsafe(32)
     session["oauth_state"] = state
+    next_path = request.args.get("next", "")
+    if next_path.startswith("/") and not next_path.startswith("//"):
+        session["login_next"] = next_path
+    else:
+        session.pop("login_next", None)
     params = {
         "client_id": os.environ["GOOGLE_CLIENT_ID"],
         "redirect_uri": callback_url(),
@@ -125,10 +130,11 @@ def callback():
         db.session.add(models.LoginVisit(user_id=user.id, email=email))
         db.session.commit()
 
+        next_path = session.get("login_next")
         session.clear()
         session["user_id"] = user.id
         session.permanent = True
-        return redirect(url_for("index"))
+        return redirect(next_path or url_for("index"))
     except Exception:
         from app import db as _db
         _db.session.rollback()

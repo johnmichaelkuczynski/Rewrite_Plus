@@ -17,11 +17,15 @@
 | `GOOGLE_CLIENT_ID` | No | Google OAuth web client ID. With the next two variables, enables the optional "Sign in with Google" button. Login is never required to use the app. |
 | `GOOGLE_CLIENT_SECRET` | No | Google OAuth web client secret. |
 | `SESSION_SECRET` | No; required for Google sign-in | Long random string used to sign the login session cookie. Must be identical across restarts and workers. |
+| `STRIPE_SECRET_KEY` | No | Stripe secret key. With STRIPE_PRICE_ID, enables subscriptions. |
+| `STRIPE_PRICE_ID` | No | Recurring Stripe price for the subscription. |
+| `STRIPE_WEBHOOK_SECRET` | No; recommended | Signing secret of the Stripe webhook endpoint `PUBLIC_BASE_URL/api/stripe/webhook`. |
+| `STRIPE_PUBLISHABLE_KEY` | No | Not currently read (Checkout is server-redirected); harmless to set. |
 | `SESSION_COOKIE_SECURE` | No | Default `true` (session cookie sent only over HTTPS). Set `false` only for plain-HTTP local testing. |
 
 At least one supported AI provider key is needed for generation, but no AI key
 is required to boot, view the page, use OCR, or download existing output.
-Clients are created only when requested. Stripe, PGHOST/PGUSER/PGPASSWORD,
+Clients are created only when requested. PGHOST/PGUSER/PGPASSWORD,
 and REPLIT_* variables are not used by this app. If the Google variables or
 SESSION_SECRET are missing, the app still starts and the sign-in button is hidden.
 
@@ -30,6 +34,11 @@ Google sign-in: in Google Cloud Console, add `PUBLIC_BASE_URL` + `/auth/google/c
 The callback URL is built from PUBLIC_BASE_URL when set, otherwise from the
 proxy-forwarded host. Failures are logged with the full error. The session and
 visitor cookies are HttpOnly, SameSite=Lax, and Secure.
+
+Partial output: the site is fully usable without signing in. Anyone who is not a
+signed-in subscriber receives 75% of short outputs, sliding to 30% of outputs of
+3,000+ words, followed by a note to sign in with Google and subscribe. Stripe
+webhook events used: checkout.session.completed, customer.subscription.*, invoice.*.
 
 The Docker image also sets standard Python/pip runtime flags
 `PYTHONDONTWRITEBYTECODE`, `PYTHONUNBUFFERED`, and `PIP_DISABLE_PIP_VERSION_CHECK`;

@@ -75,6 +75,11 @@
             <div class="ms-auto d-flex align-items-center small">
                 {% if current_user %}
                     <span class="text-muted me-2">Signed in as {{ current_user.display_name or current_user.email }}</span>
+                    {% if full_access %}
+                        <span class="text-success me-2">Subscriber</span>
+                    {% elif stripe_enabled %}
+                        <a href="{{ url_for('billing.checkout') }}" class="btn btn-primary btn-sm me-2">Subscribe</a>
+                    {% endif %}
                     <form method="post" action="{{ url_for('google_auth.logout') }}" class="d-inline m-0">
                         <button type="submit" class="btn btn-outline-secondary btn-sm">Sign out</button>
                     </form>
@@ -85,6 +90,13 @@
                     <span class="text-danger ms-2">Google sign-in failed. Please try again.</span>
                 {% elif login_error == 'unavailable' %}
                     <span class="text-danger ms-2">Google sign-in is not available right now.</span>
+                {% endif %}
+                {% if checkout_status == 'success' %}
+                    <span class="text-success ms-2">Subscription active. You now get full output.</span>
+                {% elif checkout_status == 'pending' %}
+                    <span class="text-warning ms-2">Payment received; activation can take a minute. Reload shortly.</span>
+                {% elif checkout_status == 'failed' or checkout_status == 'unavailable' %}
+                    <span class="text-danger ms-2">Checkout could not start. Please try again.</span>
                 {% endif %}
             </div>
         </div>
@@ -183,6 +195,10 @@
                         </button>
                     </div>
                     <textarea id="outputText" class="form-control text-area" readonly></textarea>
+                    <div id="previewNotice" class="alert alert-info d-flex justify-content-between align-items-center mt-2 mb-0 py-2 small d-none" role="status">
+                        <span>This is a preview of your result. To see the rest, sign in with Google and subscribe.</span>
+                        <a href="{{ url_for('billing.checkout') }}" class="btn btn-primary btn-sm ms-2 text-nowrap">{{ 'Subscribe' if current_user else 'Sign in with Google and subscribe' }}</a>
+                    </div>
                     <div class="input-group mt-2">
                         <label class="input-group-text" for="downloadFormat">Download as</label>
                         <select id="downloadFormat" class="form-select" aria-label="Download file format">
