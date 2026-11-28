@@ -14,13 +14,22 @@
 | `XAI_API_KEY` | No | xAI API credential; enables Grok. |
 | `VENICE_API_KEY` | No | Venice AI API credential. |
 | `PERPLEXITY_API_KEY` | No | Perplexity credential for the web-scraping helper. |
+| `GOOGLE_CLIENT_ID` | No | Google OAuth web client ID. With the next two variables, enables the optional "Sign in with Google" button. Login is never required to use the app. |
+| `GOOGLE_CLIENT_SECRET` | No | Google OAuth web client secret. |
+| `SESSION_SECRET` | No; required for Google sign-in | Long random string used to sign the login session cookie. Must be identical across restarts and workers. |
+| `SESSION_COOKIE_SECURE` | No | Default `true` (session cookie sent only over HTTPS). Set `false` only for plain-HTTP local testing. |
 
 At least one supported AI provider key is needed for generation, but no AI key
 is required to boot, view the page, use OCR, or download existing output.
-Clients are created only when requested. Stripe, Google OAuth, SESSION_SECRET,
-PGHOST/PGUSER/PGPASSWORD, and REPLIT_* variables are not used by this app.
-There is no login or session middleware. The anonymous visitor cookie is
-HttpOnly, SameSite=Lax, and Secure when Traefik forwards HTTPS.
+Clients are created only when requested. Stripe, PGHOST/PGUSER/PGPASSWORD,
+and REPLIT_* variables are not used by this app. If the Google variables or
+SESSION_SECRET are missing, the app still starts and the sign-in button is hidden.
+
+Google sign-in: in Google Cloud Console, add `PUBLIC_BASE_URL` + `/auth/google/callback`
+(e.g. `https://rewriteplus.xyz/auth/google/callback`) as an Authorized redirect URI.
+The callback URL is built from PUBLIC_BASE_URL when set, otherwise from the
+proxy-forwarded host. Failures are logged with the full error. The session and
+visitor cookies are HttpOnly, SameSite=Lax, and Secure.
 
 The Docker image also sets standard Python/pip runtime flags
 `PYTHONDONTWRITEBYTECODE`, `PYTHONUNBUFFERED`, and `PIP_DISABLE_PIP_VERSION_CHECK`;

@@ -57,6 +57,18 @@ app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
     "pool_pre_ping": True,
 }
 
+# Sessions (used only for optional Google sign-in)
+from datetime import timedelta
+app.secret_key = os.environ.get("SESSION_SECRET")
+if not app.secret_key:
+    logger.warning("SESSION_SECRET is not set; Google sign-in is disabled")
+app.config.update(
+    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "true").lower() != "false",
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
+
 # Configure upload settings
 UPLOAD_FOLDER = 'uploads'
 if not os.path.exists(UPLOAD_FOLDER):
@@ -70,6 +82,9 @@ db.init_app(app)
 with app.app_context():
     import models  # noqa: F401
     db.create_all()
+
+from google_auth import google_auth, current_user, google_login_configured
+app.register_blueprint(google_auth)
 
 VISITOR_COOKIE_NAME = "rewrite_plus_visitor"
 VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 730  # Two years
@@ -130,6 +145,9 @@ def index():
         'index.html',
         providers=providers,
         visitor_count=visitor_count,
+        current_user=current_user(),
+        google_login_enabled=google_login_configured(),
+        login_error=request.args.get('login_error'),
     )
 
 @app.route('/healthz')

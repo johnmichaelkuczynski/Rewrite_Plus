@@ -72,6 +72,21 @@
             <span class="text-muted small ms-3" aria-label="Unique visitor count">
                 Unique visitors: {{ "{:,}".format(visitor_count) }}
             </span>
+            <div class="ms-auto d-flex align-items-center small">
+                {% if current_user %}
+                    <span class="text-muted me-2">Signed in as {{ current_user.display_name or current_user.email }}</span>
+                    <form method="post" action="{{ url_for('google_auth.logout') }}" class="d-inline m-0">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">Sign out</button>
+                    </form>
+                {% elif google_login_enabled %}
+                    <a href="{{ url_for('google_auth.login') }}" class="btn btn-outline-primary btn-sm">Sign in with Google</a>
+                {% endif %}
+                {% if login_error == 'failed' %}
+                    <span class="text-danger ms-2">Google sign-in failed. Please try again.</span>
+                {% elif login_error == 'unavailable' %}
+                    <span class="text-danger ms-2">Google sign-in is not available right now.</span>
+                {% endif %}
+            </div>
         </div>
 
         <h1 class="text-center mb-4">Rewrite Plus</h1>
