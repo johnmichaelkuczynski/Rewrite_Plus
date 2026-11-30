@@ -65,7 +65,9 @@ if not app.secret_key:
 app.config.update(
     SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "true").lower() != "false",
     SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
+    # The development preview runs inside a cross-site iframe on replit.com, where
+    # Lax cookies are never sent, so sign-in could not stick there. Published app keeps Lax.
+    SESSION_COOKIE_SAMESITE="None" if (os.environ.get("REPLIT_DEV_DOMAIN") and os.environ.get("REPLIT_DEPLOYMENT") != "1") else "Lax",
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),
 )
 

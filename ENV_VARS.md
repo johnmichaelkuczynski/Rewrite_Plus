@@ -21,6 +21,8 @@
 | `STRIPE_PRICE_ID` | No | Recurring Stripe price for the subscription. |
 | `STRIPE_WEBHOOK_SECRET` | No; recommended | Signing secret of the Stripe webhook endpoint `PUBLIC_BASE_URL/api/stripe/webhook`. |
 | `STRIPE_PUBLISHABLE_KEY` | No | Not currently read (Checkout is server-redirected); harmless to set. |
+| `GPTHUMAN_API_KEY` | No | GPTHuman API key; enables the Humanize Output button. |
+| `GPTZERO_API_KEY` | No | GPTZero API key; enables the automatic AI-detection scores. |
 | `SESSION_COOKIE_SECURE` | No | Default `true` (session cookie sent only over HTTPS). Set `false` only for plain-HTTP local testing. |
 
 At least one supported AI provider key is needed for generation, but no AI key

@@ -2,6 +2,8 @@
 !requirements.txt
 !app.py
 !ai_processor.py
+!ai_detector.py
+!humanizer.py
 !google_auth.py
 !billing.py
 !main.py

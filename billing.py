@@ -98,10 +98,10 @@ def preview_stream(pieces):
 
 
 def has_full_access(user=None):
-    # The development workspace (not the published app) always gets full output,
-    # so the owner can test everything without the paywall. Replit sets
-    # REPLIT_DEPLOYMENT=1 only in published deployments.
-    if os.environ.get("REPLIT_DEPLOYMENT") != "1":
+    # The Replit development workspace always gets full output so the owner can
+    # test everything; the published site keeps the paywall.
+    from google_auth import is_development
+    if is_development():
         return True
     user = user if user is not None else current_user()
     return bool(user and user.subscription_status in ACTIVE_STATUSES)

@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --require-hashes --index-url https://pypi.org/simple -r requirements.txt
 
-COPY app.py ai_processor.py billing.py google_auth.py main.py models.py web_scraper.py gunicorn.conf.py ./
+COPY app.py ai_processor.py ai_detector.py humanizer.py billing.py google_auth.py main.py models.py web_scraper.py gunicorn.conf.py ./
 COPY templates/ templates/
 COPY static/ static/
 COPY generated-icon.png ./

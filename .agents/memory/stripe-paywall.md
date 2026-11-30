@@ -9,6 +9,6 @@ Site is never walled; non-subscribers get a share of each output (75% short → 
 The Stripe account is LIVE and shared with other apps (ezgrader.ai, neurotext.uk, meanreversion.xyz webhooks). Never modify or delete webhook endpoints. This app's endpoint is https://rewriteplus.xyz/api/stripe/webhook (path pre-existed in Stripe).
 
 ## Development workspace bypass
-The owner must always have full, unpaywalled access in the development preview. The paywall applies only when REPLIT_DEPLOYMENT=1, which is set in the published app.
-**Why:** the user asked for full access in the development area so they can test everything without being blocked.
-**How to apply:** never test the paywall assuming the dev preview truncates output; check it against the published app instead.
+In the Replit development preview the owner gets full output and a one-click sign-in (no Google) as a "Developer" user. Development is detected positively: REPLIT_DEV_DOMAIN set and REPLIT_DEPLOYMENT != "1".
+**Why:** the user asked for full access in development; Google refuses to render inside the preview iframe (403). Production runs on Coolify/Docker where REPLIT_DEPLOYMENT is absent, so checking only REPLIT_DEPLOYMENT would have disabled the paywall in production.
+**How to apply:** never gate anything on "REPLIT_DEPLOYMENT unset" alone. The dev session cookie must be SameSite=None because the preview is a cross-site iframe. New Python modules must be added to both the Dockerfile COPY line and the .dockerignore allowlist.

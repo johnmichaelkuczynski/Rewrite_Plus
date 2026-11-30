@@ -250,14 +250,22 @@ document.addEventListener('DOMContentLoaded', function() {
         setTimeout(() => { copyHumanizedBtn.textContent = 'Copy'; }, 1500);
     });
 
-    humanizeBtn.addEventListener('click', async function() {
-        const text = withoutPreviewNote(outputText.value.trim());
+    const rehumanizeBtn = document.getElementById('rehumanizeBtn');
+
+    // Humanize the processed text, or (rehumanize) run the current humanized text through again.
+    async function runHumanizer(again) {
+        const button = again ? rehumanizeBtn : humanizeBtn;
+        const idleLabel = button.textContent;
+        const text = again
+            ? humanizedText.value.trim()
+            : withoutPreviewNote(outputText.value.trim());
         if (!text) {
-            showError('There is no output to humanize yet');
+            showError(again ? 'There is no humanized output to rehumanize yet' : 'There is no output to humanize yet');
             return;
         }
         humanizeBtn.disabled = true;
-        humanizeBtn.textContent = 'Humanizing...';
+        rehumanizeBtn.disabled = true;
+        button.textContent = again ? 'Rehumanizing...' : 'Humanizing...';
         humanizeStatus.textContent = '';
         try {
             const response = await fetch('/humanize', {
@@ -277,9 +285,13 @@ document.addEventListener('DOMContentLoaded', function() {
             showError(error.message || 'Unable to humanize the output');
         } finally {
             humanizeBtn.disabled = false;
-            humanizeBtn.textContent = 'Humanize Output';
+            rehumanizeBtn.disabled = false;
+            button.textContent = idleLabel;
         }
-    });
+    }
+
+    humanizeBtn.addEventListener('click', () => runHumanizer(false));
+    rehumanizeBtn.addEventListener('click', () => runHumanizer(true));
 
     // Automatic AI detection (GPTZero) for the input, processed and humanized boxes.
     // A box is scanned once its text has stopped changing for a moment and no job is running.

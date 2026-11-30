@@ -1,1 +1,1 @@
-- [Stripe partial-output paywall](stripe-paywall.md) — never wall the site; live Stripe account shared with other apps, webhook path /api/stripe/webhook
+- [Stripe paywall + dev bypass](stripe-paywall.md) — never wall the site; prod is Coolify/Docker, so detect dev via REPLIT_DEV_DOMAIN; shared live Stripe

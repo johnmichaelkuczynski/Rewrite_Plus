@@ -40,8 +40,41 @@ def current_user():
     return models.User.query.get(user_id)
 
 
+def is_development():
+    """True only inside the Replit development workspace. REPLIT_DEV_DOMAIN exists
+    only there; it is absent on Coolify/Docker and in Replit deployments
+    (which also set REPLIT_DEPLOYMENT=1)."""
+    return bool(os.environ.get("REPLIT_DEV_DOMAIN")) and os.environ.get("REPLIT_DEPLOYMENT") != "1"
+
+
+DEV_GOOGLE_ID = "dev-workspace-owner"
+
+
+def _dev_sign_in():
+    """Sign in as the workspace owner without Google. Google refuses to load its
+    sign-in page inside the development preview, so this is only reachable in development."""
+    from app import db
+    import models
+
+    user = models.User.query.filter_by(google_id=DEV_GOOGLE_ID).first()
+    if not user:
+        user = models.User(username=DEV_GOOGLE_ID, google_id=DEV_GOOGLE_ID,
+                           display_name="Developer (development preview)")
+        db.session.add(user)
+        db.session.commit()
+    next_path = request.args.get("next", "")
+    session.clear()
+    session["user_id"] = user.id
+    session.permanent = True
+    if next_path.startswith("/") and not next_path.startswith("//"):
+        return redirect(next_path)
+    return redirect(url_for("index"))
+
+
 @google_auth.route("/auth/google/login")
 def login():
+    if is_development():
+        return _dev_sign_in()
     if not google_login_configured():
         logger.error("Google login requested but GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET or SESSION_SECRET is missing")
         return redirect(url_for("index", login_error="unavailable"))
