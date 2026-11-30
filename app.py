@@ -93,6 +93,7 @@ with app.app_context():
 from google_auth import google_auth, current_user, google_login_configured
 app.register_blueprint(google_auth)
 from billing import billing, has_full_access, preview_stream, truncate_for_preview, stripe_configured
+from humanizer import humanize_text, HumanizerError
 app.register_blueprint(billing)
 
 PREVIEW_HEADER = 'X-Output-Preview'
@@ -604,6 +605,20 @@ def get_chunk():
     except Exception as e:
         logger.error(f"Error in /get_chunk: {str(e)}")
         return jsonify({'error': str(e)}), 500
+
+@app.route('/humanize', methods=['POST'])
+def humanize():
+    data = request.get_json(silent=True) or {}
+    text = data.get('text', '')
+    if not text.strip():
+        return jsonify({'error': 'There is no output to humanize yet.'}), 400
+    try:
+        result, meta = humanize_text(text)
+        return jsonify({'result': result, **meta})
+    except HumanizerError as e:
+        logger.error(f"Error in /humanize: {e}")
+        return jsonify({'error': str(e)}), 502
+
 
 @app.route('/chat', methods=['POST'])
 def chat():

@@ -190,9 +190,14 @@
                 <div class="form-group">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <label for="outputText" id="outputTextLabel">Processed Text:</label>
-                        <button id="clearOutputBtn" class="btn btn-outline-secondary btn-sm">
-                            Clear Text
-                        </button>
+                        <div class="d-flex gap-2">
+                            <button id="clearOutputBtn" class="btn btn-outline-secondary btn-sm">
+                                Clear Text
+                            </button>
+                            <button id="humanizeBtn" class="btn btn-primary btn-sm" type="button">
+                                Humanize Output
+                            </button>
+                        </div>
                     </div>
                     <textarea id="outputText" class="form-control text-area" readonly></textarea>
                     <div id="previewNotice" class="alert alert-info d-flex justify-content-between align-items-center mt-2 mb-0 py-2 small d-none" role="status">
@@ -282,6 +287,20 @@
             <button id="rewriteBtn" class="btn btn-secondary" type="button">Rewrite</button>
             <button id="summarizeBtn" class="btn btn-secondary" type="button">Summarize</button>
             <button id="expandBtn" class="btn btn-secondary" type="button">Expand</button>
+        </div>
+
+        <!-- Humanizer Section -->
+        <div class="row mt-2">
+            <div class="col-12">
+                <div class="form-group">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label for="humanizedText">Humanized Output:</label>
+                        <span id="humanizeStatus" class="small text-muted"></span>
+                    </div>
+                    <textarea id="humanizedText" class="form-control text-area humanized-area" readonly
+                              placeholder="Press &quot;Humanize Output&quot; above to get a human-sounding version of the processed text."></textarea>
+                </div>
+            </div>
         </div>
 
         <!-- Chat Section -->

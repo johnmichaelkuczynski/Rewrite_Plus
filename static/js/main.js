@@ -220,6 +220,41 @@ document.addEventListener('DOMContentLoaded', function() {
         outputText.focus();
     });
 
+    const humanizeBtn = document.getElementById('humanizeBtn');
+    const humanizedText = document.getElementById('humanizedText');
+    const humanizeStatus = document.getElementById('humanizeStatus');
+
+    humanizeBtn.addEventListener('click', async function() {
+        const text = outputText.value.trim();
+        if (!text) {
+            showError('There is no output to humanize yet');
+            return;
+        }
+        humanizeBtn.disabled = true;
+        humanizeBtn.textContent = 'Humanizing...';
+        humanizeStatus.textContent = '';
+        try {
+            const response = await fetch('/humanize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text })
+            });
+            const data = await response.json();
+            if (!response.ok || data.error) {
+                throw new Error(data.error || 'Unable to humanize the output');
+            }
+            humanizedText.value = data.result;
+            humanizeStatus.textContent = (data.human_score !== undefined && data.human_score !== null)
+                ? `Human score: ${data.human_score}%` : '';
+            humanizedText.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (error) {
+            showError(error.message || 'Unable to humanize the output');
+        } finally {
+            humanizeBtn.disabled = false;
+            humanizeBtn.textContent = 'Humanize Output';
+        }
+    });
+
     document.getElementById('clearChatBtn').addEventListener('click', function() {
         chatOutput.value = '';
         chatOutput.focus();
