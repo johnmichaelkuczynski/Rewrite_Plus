@@ -101,3 +101,17 @@ mtime_ms = 1795852993615
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e8c1b935-f24e-4e9c-8ff6-c0cd751cebdf/69edfe6d-b4d4-4826-85dd-2f508fa351af/55e94b16-8c17-431e-9889-c213ab4a32cb"
 storage_version_token = "1795853024928805"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "3UlkUJbh8zYOj8wAlc2IY"
+uri = "file://generated-artifacts/promo2/rewrite_plus_promo_part2.mp4"
+type = "video"
+title = "Rewrite Plus — Part Two: Human. And better. (73 s)"
+description = "Sequel promo: live GPTZero detection, Rewrite, then Humanize turning AI 100% into AI 0% / Human 100% in real time, plus Rehumanize and the improve-not-degrade comparison."
+logical_id = "60af74cd-28b5-420b-9609-70f9998055d5"
+content_hash = "sha256:e0f3e77b2c35eca077d8f4b78b504939dfba837925c2eec75943584512238f4c"
+size = 7551346
+mtime_ms = 1796010241867
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e8c1b935-f24e-4e9c-8ff6-c0cd751cebdf/60af74cd-28b5-420b-9609-70f9998055d5/dc50dc54-7345-4184-9e65-7e9306c2ac95"
+storage_version_token = "1796010254695404"
+content_type = "video/mp4"
