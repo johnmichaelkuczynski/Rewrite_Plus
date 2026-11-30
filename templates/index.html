@@ -176,7 +176,7 @@
             <div class="col-md-6 mb-4">
                 <div class="form-group">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label for="inputText" id="inputTextLabel">Input Text:</label>
+                        <div class="d-flex align-items-center gap-2"><label for="inputText" id="inputTextLabel" class="mb-0 text-nowrap">Input Text:</label><span class="ai-score small" data-for="inputText"></span></div>
                         <button id="clearInputBtn" class="btn btn-outline-secondary btn-sm">
                             Clear Text
                         </button>
@@ -189,7 +189,7 @@
             <div class="col-md-6 mb-4">
                 <div class="form-group">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label for="outputText" id="outputTextLabel">Processed Text:</label>
+                        <div class="d-flex align-items-center gap-2"><label for="outputText" id="outputTextLabel" class="mb-0 text-nowrap">Processed Text:</label><span class="ai-score small" data-for="outputText"></span></div>
                         <div class="d-flex gap-2">
                             <button id="clearOutputBtn" class="btn btn-outline-secondary btn-sm">
                                 Clear Text
@@ -294,7 +294,7 @@
             <div class="col-12">
                 <div class="form-group">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label for="humanizedText">Humanized Output:</label>
+                        <div class="d-flex align-items-center gap-2"><label for="humanizedText" class="mb-0">Humanized Output:</label><span class="ai-score small" data-for="humanizedText"></span></div>
                         <span id="humanizeStatus" class="small text-muted"></span>
                     </div>
                     <textarea id="humanizedText" class="form-control text-area humanized-area" readonly

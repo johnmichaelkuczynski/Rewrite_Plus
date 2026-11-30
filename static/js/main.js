@@ -220,12 +220,17 @@ document.addEventListener('DOMContentLoaded', function() {
         outputText.focus();
     });
 
+    // Drop the subscription preview note so it is not humanized or scanned as part of the text.
+    function withoutPreviewNote(text) {
+        return text.replace(/\n*\[Preview: you are seeing part of this response\.[^\]]*\]\s*$/, '').trim();
+    }
+
     const humanizeBtn = document.getElementById('humanizeBtn');
     const humanizedText = document.getElementById('humanizedText');
     const humanizeStatus = document.getElementById('humanizeStatus');
 
     humanizeBtn.addEventListener('click', async function() {
-        const text = outputText.value.trim();
+        const text = withoutPreviewNote(outputText.value.trim());
         if (!text) {
             showError('There is no output to humanize yet');
             return;
@@ -254,6 +259,77 @@ document.addEventListener('DOMContentLoaded', function() {
             humanizeBtn.textContent = 'Humanize Output';
         }
     });
+
+    // Automatic AI detection (GPTZero) for the input, processed and humanized boxes.
+    // A box is scanned once its text has stopped changing for a moment and no job is running.
+    const AI_SCAN_MIN_CHARS = 100;
+    const AI_SCAN_SETTLE_MS = 2000;
+    const aiWatchers = Array.from(document.querySelectorAll('.ai-score')).map(badge => ({
+        badge,
+        box: document.getElementById(badge.dataset.for),
+        lastValue: '',
+        changedAt: 0,
+        scanned: '',
+        inFlight: false
+    }));
+
+    function aiJobRunning() {
+        return getComputedStyle(loadingSpinner).display !== 'none' || humanizeBtn.disabled;
+    }
+
+    function setAiBadge(w, text, cls, title) {
+        w.badge.textContent = text;
+        w.badge.className = 'ai-score small' + (cls ? ' ' + cls : '');
+        w.badge.title = title || '';
+    }
+
+    async function scanAi(w, text) {
+        w.inFlight = true;
+        w.scanned = text;
+        setAiBadge(w, 'Checking for AI...', 'ai-pending');
+        try {
+            const response = await fetch('/detect', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text })
+            });
+            const data = await response.json();
+            if (withoutPreviewNote(w.box.value.trim()) !== text) return; // text changed; the next tick rescans
+            if (!response.ok || data.error) {
+                setAiBadge(w, 'AI check failed', 'ai-pending', data.error || '');
+                return;
+            }
+            let label = `AI ${data.ai}% · Human ${data.human}%`;
+            if (data.mixed) label += ` · Mixed ${data.mixed}%`;
+            const cls = data.ai >= 60 ? 'ai-high' : (data.ai >= 30 ? 'ai-mid' : 'ai-low');
+            setAiBadge(w, label, cls, data.message || '');
+        } catch (error) {
+            if (withoutPreviewNote(w.box.value.trim()) === text) setAiBadge(w, 'AI check failed', 'ai-pending', String(error));
+        } finally {
+            w.inFlight = false;
+        }
+    }
+
+    setInterval(function() {
+        const now = Date.now();
+        aiWatchers.forEach(w => {
+            const text = withoutPreviewNote(w.box.value.trim());
+            if (text !== w.lastValue) {
+                w.lastValue = text;
+                w.changedAt = now;
+                if (text !== w.scanned && !w.inFlight) setAiBadge(w, '');
+                return;
+            }
+            if (w.inFlight || text === w.scanned || now - w.changedAt < AI_SCAN_SETTLE_MS) return;
+            if (!text || text.length < AI_SCAN_MIN_CHARS || text.startsWith('data:image')) {
+                w.scanned = text;
+                setAiBadge(w, '');
+                return;
+            }
+            if (aiJobRunning()) return;
+            scanAi(w, text);
+        });
+    }, 500);
 
     document.getElementById('clearChatBtn').addEventListener('click', function() {
         chatOutput.value = '';

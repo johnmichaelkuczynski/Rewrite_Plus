@@ -94,6 +94,7 @@ from google_auth import google_auth, current_user, google_login_configured
 app.register_blueprint(google_auth)
 from billing import billing, has_full_access, preview_stream, truncate_for_preview, stripe_configured
 from humanizer import humanize_text, HumanizerError
+from ai_detector import detect_ai, DetectorError
 app.register_blueprint(billing)
 
 PREVIEW_HEADER = 'X-Output-Preview'
@@ -617,6 +618,16 @@ def humanize():
         return jsonify({'result': result, **meta})
     except HumanizerError as e:
         logger.error(f"Error in /humanize: {e}")
+        return jsonify({'error': str(e)}), 502
+
+
+@app.route('/detect', methods=['POST'])
+def detect():
+    data = request.get_json(silent=True) or {}
+    try:
+        return jsonify(detect_ai(data.get('text', '')))
+    except DetectorError as e:
+        logger.error(f"Error in /detect: {e}")
         return jsonify({'error': str(e)}), 502
 
 
