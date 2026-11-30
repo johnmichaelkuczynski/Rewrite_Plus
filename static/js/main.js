@@ -250,6 +250,30 @@ document.addEventListener('DOMContentLoaded', function() {
         setTimeout(() => { copyHumanizedBtn.textContent = 'Copy'; }, 1500);
     });
 
+    const copyOutputBtn = document.getElementById('copyOutputBtn');
+    copyOutputBtn.addEventListener('click', async function() {
+        const text = withoutPreviewNote(outputText.value);
+        if (!text.trim()) {
+            showError('There is no processed text to copy yet');
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch (e) {
+            // Fallback for browsers/iframes that block the Clipboard API.
+            const helper = document.createElement('textarea');
+            helper.value = text;
+            helper.style.position = 'fixed';
+            helper.style.opacity = '0';
+            document.body.appendChild(helper);
+            helper.select();
+            document.execCommand('copy');
+            helper.remove();
+        }
+        copyOutputBtn.textContent = 'Copied';
+        setTimeout(() => { copyOutputBtn.textContent = 'Copy'; }, 1500);
+    });
+
     const rehumanizeBtn = document.getElementById('rehumanizeBtn');
 
     // Humanize the processed text, or (rehumanize) run the current humanized text through again.
