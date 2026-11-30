@@ -403,7 +403,10 @@ def download_output():
     data = request.get_json(silent=True) or {}
     text = data.get('text', '')
     file_format = str(data.get('format', 'txt')).lower()
-    output_type = 'homework_answer' if data.get('output_type') == 'homework' else 'rewrite_output'
+    output_type = {'homework': 'homework_answer', 'humanized': 'humanized_output'}.get(
+        data.get('output_type'), 'rewrite_output')
+    doc_title = {'homework_answer': 'Homework Answer', 'humanized_output': 'Humanized Output'}.get(
+        output_type, 'Rewritten Text')
 
     if not isinstance(text, str) or not text.strip():
         return jsonify({'error': 'No output text provided'}), 400
@@ -420,10 +423,7 @@ def download_output():
         extension = 'txt'
     elif file_format == 'docx':
         document = Document()
-        document.add_heading(
-            'Homework Answer' if output_type == 'homework_answer' else 'Rewritten Text',
-            level=1
-        )
+        document.add_heading(doc_title, level=1)
         for paragraph in text.splitlines():
             document.add_paragraph(paragraph)
         document.save(buffer)
@@ -453,13 +453,10 @@ def download_output():
             leftMargin=0.75 * inch,
             topMargin=0.75 * inch,
             bottomMargin=0.75 * inch,
-            title='Homework Answer' if output_type == 'homework_answer' else 'Rewritten Text',
+            title=doc_title,
         )
         story = [
-            Paragraph(
-                'Homework Answer' if output_type == 'homework_answer' else 'Rewritten Text',
-                title_style
-            )
+            Paragraph(doc_title, title_style)
         ]
         for block in text.split('\n\n'):
             safe_block = escape(block.strip()).replace('\n', '<br/>')

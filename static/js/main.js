@@ -229,6 +229,27 @@ document.addEventListener('DOMContentLoaded', function() {
     const humanizedText = document.getElementById('humanizedText');
     const humanizeStatus = document.getElementById('humanizeStatus');
 
+    const copyHumanizedBtn = document.getElementById('copyHumanizedBtn');
+    copyHumanizedBtn.addEventListener('click', async function() {
+        const text = humanizedText.value;
+        if (!text.trim()) {
+            showError('There is no humanized output to copy yet');
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch (e) {
+            // Fallback for browsers/iframes that block the Clipboard API.
+            humanizedText.removeAttribute('readonly');
+            humanizedText.select();
+            document.execCommand('copy');
+            humanizedText.setAttribute('readonly', '');
+            humanizedText.setSelectionRange(0, 0);
+        }
+        copyHumanizedBtn.textContent = 'Copied';
+        setTimeout(() => { copyHumanizedBtn.textContent = 'Copy'; }, 1500);
+    });
+
     humanizeBtn.addEventListener('click', async function() {
         const text = withoutPreviewNote(outputText.value.trim());
         if (!text) {
@@ -693,15 +714,16 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    async function downloadText() {
-        const text = outputText.value;
+    async function downloadText(source) {
+        const humanized = source === 'humanized';
+        const text = humanized ? document.getElementById('humanizedText').value : outputText.value;
         if (!text.trim()) {
             showError('No text to download');
             return;
         }
 
-        const fileFormat = document.getElementById('downloadFormat').value;
-        const outputType = isHomeworkMode() ? 'homework' : 'rewrite';
+        const fileFormat = document.getElementById(humanized ? 'humanizedDownloadFormat' : 'downloadFormat').value;
+        const outputType = humanized ? 'humanized' : (isHomeworkMode() ? 'homework' : 'rewrite');
 
         try {
             const response = await fetch('/download', {
@@ -727,7 +749,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `${outputType === 'homework' ? 'homework_answer' : 'rewrite_output'}.${fileFormat}`;
+            a.download = `${{homework: 'homework_answer', humanized: 'humanized_output'}[outputType] || 'rewrite_output'}.${fileFormat}`;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -779,7 +801,8 @@ document.addEventListener('DOMContentLoaded', function() {
     homeworkSubmitBtn.addEventListener('click', () => processText('homework'));
     document.getElementById('summarizeBtn').addEventListener('click', () => processText('summarize'));
     document.getElementById('expandBtn').addEventListener('click', () => processText('expand'));
-    document.getElementById('downloadBtn').addEventListener('click', downloadText);
+    document.getElementById('downloadBtn').addEventListener('click', () => downloadText('output'));
+    document.getElementById('downloadHumanizedBtn').addEventListener('click', () => downloadText('humanized'));
     document.getElementById('sendChatBtn').addEventListener('click', sendChatMessage);
     document.getElementById('extractTextBtn').addEventListener('click', extractTextFromImage);
 
