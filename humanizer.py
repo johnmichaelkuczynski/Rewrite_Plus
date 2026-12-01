@@ -85,7 +85,7 @@ def humanize_text(text):
 
     text = (text or '').strip()
     if len(text) < MIN_CHARS:
-        raise HumanizerError(f'The output must be at least {MIN_CHARS} characters long to humanize.')
+        raise HumanizerError(f'The text must be at least {MIN_CHARS} characters long to humanize.')
 
     outputs, scores = [], []
     for piece in _split_for_api(text):

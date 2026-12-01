@@ -251,6 +251,33 @@ def clean_text(text):
 
     return text
 
+UPLOAD_EXTENSIONS = ('.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png')
+
+
+def extract_file_text(file_path, file_ext):
+    """Extract plain text from an uploaded PDF, Word document, image (OCR) or .txt file."""
+    text = ""
+    if file_ext == '.pdf':
+        with open(file_path, 'rb') as pdf_file:
+            pdf_reader = PyPDF2.PdfReader(pdf_file)
+            for page in pdf_reader.pages:
+                page_text = page.extract_text()
+                # Clean and preserve paragraph breaks
+                text += clean_text(page_text) + "\n\n"
+    elif file_ext in ['.doc', '.docx']:
+        doc = Document(file_path)
+        paragraphs = [clean_text(para.text) for para in doc.paragraphs if para.text.strip()]
+        text = '\n\n'.join(paragraphs)
+    elif file_ext in ['.jpg', '.jpeg', '.png']:
+        text = clean_text(pytesseract.image_to_string(Image.open(file_path)))
+    elif file_ext == '.txt':
+        with open(file_path, 'rb') as txt_file:
+            text = txt_file.read().decode('utf-8', errors='replace')
+    else:
+        raise ValueError('Unsupported file format')
+    return text
+
+
 @app.route('/upload', methods=['POST'])
 def upload_file():
     try:
@@ -265,34 +292,13 @@ def upload_file():
         file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
         file.save(file_path)
 
-        # Extract text based on file type
-        text = ""
         file_ext = os.path.splitext(filename)[1].lower()
 
         try:
-            if file_ext == '.pdf':
-                with open(file_path, 'rb') as pdf_file:
-                    pdf_reader = PyPDF2.PdfReader(pdf_file)
-                    for page in pdf_reader.pages:
-                        page_text = page.extract_text()
-                        # Clean and preserve paragraph breaks
-                        text += clean_text(page_text) + "\n\n"
-
-            elif file_ext in ['.doc', '.docx']:
-                doc = Document(file_path)
-                paragraphs = []
-                for para in doc.paragraphs:
-                    if para.text.strip():  # Skip empty paragraphs
-                        paragraphs.append(clean_text(para.text))
-                text = '\n\n'.join(paragraphs)
-
-            elif file_ext in ['.jpg', '.jpeg', '.png']:
-                text = pytesseract.image_to_string(Image.open(file_path))
-                # Clean up OCR output
-                text = clean_text(text)
-
-            else:
+            if file_ext not in UPLOAD_EXTENSIONS:
+                os.remove(file_path)
                 return jsonify({'error': 'Unsupported file format'}), 400
+            text = extract_file_text(file_path, file_ext)
 
             # Clean up the file after extraction
             os.remove(file_path)
@@ -606,12 +612,38 @@ def get_chunk():
         logger.error(f"Error in /get_chunk: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/extract_text', methods=['POST'])
+def extract_text_route():
+    """Return the text of an uploaded file without creating a paged document (used by the Humanized Output box)."""
+    file = request.files.get('file')
+    if not file or file.filename == '':
+        return jsonify({'error': 'No file uploaded'}), 400
+    filename = secure_filename(file.filename)
+    file_ext = os.path.splitext(filename)[1].lower()
+    if file_ext not in UPLOAD_EXTENSIONS + ('.txt',):
+        return jsonify({'error': 'File type not supported. Please upload a PDF, Word document, image (JPG/PNG) or .txt file.'}), 400
+    file_path = os.path.join(app.config['UPLOAD_FOLDER'], f"{uuid4().hex}{file_ext}")
+    file.save(file_path)
+    try:
+        text = extract_file_text(file_path, file_ext)
+        text = '\n\n'.join(para.strip() for para in text.split('\n\n') if para.strip())
+        if not text:
+            return jsonify({'error': 'No text could be found in that file.'}), 400
+        return jsonify({'text': text})
+    except Exception as e:
+        logger.error(f"Error in /extract_text: {e}")
+        return jsonify({'error': f'Error reading file: {e}'}), 500
+    finally:
+        if os.path.exists(file_path):
+            os.remove(file_path)
+
+
 @app.route('/humanize', methods=['POST'])
 def humanize():
     data = request.get_json(silent=True) or {}
     text = data.get('text', '')
     if not text.strip():
-        return jsonify({'error': 'There is no output to humanize yet.'}), 400
+        return jsonify({'error': 'There is no text to humanize yet.'}), 400
     try:
         result, meta = humanize_text(text)
         return jsonify({'result': result, **meta})

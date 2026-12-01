@@ -240,10 +240,8 @@ document.addEventListener('DOMContentLoaded', function() {
             await navigator.clipboard.writeText(text);
         } catch (e) {
             // Fallback for browsers/iframes that block the Clipboard API.
-            humanizedText.removeAttribute('readonly');
             humanizedText.select();
             document.execCommand('copy');
-            humanizedText.setAttribute('readonly', '');
             humanizedText.setSelectionRange(0, 0);
         }
         copyHumanizedBtn.textContent = 'Copied';
@@ -275,8 +273,72 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     const rehumanizeBtn = document.getElementById('rehumanizeBtn');
+    const uploadHumanizeBtn = document.getElementById('uploadHumanizeBtn');
+    const humanizeFileInput = document.getElementById('humanizeFileInput');
+    let lastHumanizedResult = '';
 
-    // Humanize the processed text, or (rehumanize) run the current humanized text through again.
+    // The box button reads "Rehumanize" while it holds the humanizer's own result, and
+    // "Humanize This Text" when the user has typed, pasted or uploaded their own text.
+    function updateBoxHumanizeLabel() {
+        if (rehumanizeBtn.disabled) return;
+        const own = humanizedText.value.trim() && humanizedText.value !== lastHumanizedResult;
+        rehumanizeBtn.textContent = own ? 'Humanize This Text' : 'Rehumanize';
+    }
+
+    humanizedText.addEventListener('input', () => {
+        if (humanizedText.value !== lastHumanizedResult) humanizeStatus.textContent = '';
+        updateBoxHumanizeLabel();
+    });
+
+    async function loadFileIntoHumanizeBox(file) {
+        if (!file) return;
+        const ext = '.' + file.name.split('.').pop().toLowerCase();
+        if (!['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.txt'].includes(ext)) {
+            showError('File type not supported. Please upload a PDF, Word document, image (JPG/PNG) or .txt file.');
+            return;
+        }
+        if (file.size > 300 * 1024 * 1024) {
+            showError('File is too large. Maximum file size is 300MB.');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('file', file);
+        uploadHumanizeBtn.disabled = true;
+        uploadHumanizeBtn.textContent = 'Reading file...';
+        try {
+            const response = await fetch('/extract_text', { method: 'POST', body: formData });
+            const data = await response.json();
+            if (!response.ok || data.error) throw new Error(data.error || 'Unable to read the file');
+            humanizedText.value = data.text;
+            humanizeStatus.textContent = '';
+            updateBoxHumanizeLabel();
+        } catch (error) {
+            showError(error.message || 'Unable to read the file');
+        } finally {
+            uploadHumanizeBtn.disabled = false;
+            uploadHumanizeBtn.textContent = 'Upload File';
+            humanizeFileInput.value = '';
+        }
+    }
+
+    uploadHumanizeBtn.addEventListener('click', () => humanizeFileInput.click());
+    humanizeFileInput.addEventListener('change', (e) => loadFileIntoHumanizeBox(e.target.files[0]));
+    humanizedText.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        humanizedText.classList.add('dragover');
+    });
+    humanizedText.addEventListener('dragleave', () => humanizedText.classList.remove('dragover'));
+    humanizedText.addEventListener('drop', (e) => {
+        humanizedText.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            e.preventDefault();
+            loadFileIntoHumanizeBox(e.dataTransfer.files[0]);
+        } else {
+            setTimeout(updateBoxHumanizeLabel, 0); // dropped plain text
+        }
+    });
+
+    // Humanize the processed text, or humanize whatever is in the Humanized Output box.
     async function runHumanizer(again) {
         const button = again ? rehumanizeBtn : humanizeBtn;
         const idleLabel = button.textContent;
@@ -284,12 +346,12 @@ document.addEventListener('DOMContentLoaded', function() {
             ? humanizedText.value.trim()
             : withoutPreviewNote(outputText.value.trim());
         if (!text) {
-            showError(again ? 'There is no humanized output to rehumanize yet' : 'There is no output to humanize yet');
+            showError(again ? 'Type, paste or upload text in the Humanized Output box first' : 'There is no output to humanize yet');
             return;
         }
         humanizeBtn.disabled = true;
         rehumanizeBtn.disabled = true;
-        button.textContent = again ? 'Rehumanizing...' : 'Humanizing...';
+        button.textContent = (again && idleLabel === 'Rehumanize') ? 'Rehumanizing...' : 'Humanizing...';
         humanizeStatus.textContent = '';
         try {
             const response = await fetch('/humanize', {
@@ -302,6 +364,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 throw new Error(data.error || 'Unable to humanize the output');
             }
             humanizedText.value = data.result;
+            lastHumanizedResult = data.result;
             humanizeStatus.textContent = (data.human_score !== undefined && data.human_score !== null)
                 ? `Human score: ${data.human_score}%` : '';
             humanizedText.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -311,6 +374,7 @@ document.addEventListener('DOMContentLoaded', function() {
             humanizeBtn.disabled = false;
             rehumanizeBtn.disabled = false;
             button.textContent = idleLabel;
+            updateBoxHumanizeLabel();
         }
     }
 
