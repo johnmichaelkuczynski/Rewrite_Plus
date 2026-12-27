@@ -536,11 +536,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            const allowedTypes = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png'];
+            const allowedTypes = fileInput.accept.split(',');
             const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
 
             if (!allowedTypes.includes(fileExtension)) {
-                showError('File type not supported. Please upload PDF, Word documents, or images (JPG/PNG) only.');
+                showError('File type not supported. Please upload a .txt file, PDF, Word document or image (JPG/PNG).');
                 return;
             }
 

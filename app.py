@@ -251,7 +251,7 @@ def clean_text(text):
 
     return text
 
-UPLOAD_EXTENSIONS = ('.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png')
+UPLOAD_EXTENSIONS = ('.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.txt')
 
 
 def extract_file_text(file_path, file_ext):
@@ -272,7 +272,7 @@ def extract_file_text(file_path, file_ext):
         text = clean_text(pytesseract.image_to_string(Image.open(file_path)))
     elif file_ext == '.txt':
         with open(file_path, 'rb') as txt_file:
-            text = txt_file.read().decode('utf-8', errors='replace')
+            text = txt_file.read().decode('utf-8-sig', errors='replace').replace('\r\n', '\n')
     else:
         raise ValueError('Unsupported file format')
     return text
@@ -620,7 +620,7 @@ def extract_text_route():
         return jsonify({'error': 'No file uploaded'}), 400
     filename = secure_filename(file.filename)
     file_ext = os.path.splitext(filename)[1].lower()
-    if file_ext not in UPLOAD_EXTENSIONS + ('.txt',):
+    if file_ext not in UPLOAD_EXTENSIONS:
         return jsonify({'error': 'File type not supported. Please upload a PDF, Word document, image (JPG/PNG) or .txt file.'}), 400
     file_path = os.path.join(app.config['UPLOAD_FOLDER'], f"{uuid4().hex}{file_ext}")
     file.save(file_path)
